@@ -7,6 +7,7 @@ import { MainLayout } from '../../components/templates/MainLayout';
 import { accountRepository } from '../../db/accountRepository';
 import type { Account } from '../../domain/types';
 import { useAccounts } from '../../hooks/useAccounts';
+import { BackupSection } from './BackupSection';
 
 interface AccountsPageProps {
   nav: ReactNode;
@@ -29,6 +30,8 @@ export function AccountsPage({ nav }: AccountsPageProps): ReactElement {
           <Amount value={total} type="balance" size="md" />
         </div>
       </div>
+
+      <BackupSection />
 
       {editing && (
         <AccountBalanceModal
