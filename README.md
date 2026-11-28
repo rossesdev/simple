@@ -26,6 +26,7 @@ Dices una frase, Groq la transcribe y la convierte en movimientos, tú confirmas
 - [Scripts](#scripts)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Modelo de datos](#modelo-de-datos)
+- [Backup en la nube](#backup-en-la-nube)
 - [Seguridad y privacidad](#seguridad-y-privacidad)
 - [Deploy](#deploy)
 - [Fuera de alcance](#fuera-de-alcance)
@@ -43,7 +44,8 @@ Dices una frase, Groq la transcribe y la convierte en movimientos, tú confirmas
 | 📊 **Balance del mes**   | Total del mes con ingresos y gastos, selector de mes, lista agrupada por _Hoy / Ayer / Última semana / Resto del mes_.                                     |
 | 🔎 **Filtros**           | Rango de fechas, búsqueda por descripción o categoría y orden por monto.                                                                                   |
 | 🏦 **Cuentas**           | Efectivo, Nequi, DaviPlata, Ahorros y Otros. Los saldos se actualizan solos con cada movimiento.                                                           |
-| 📱 **Instalable**        | PWA en modo oscuro para iPhone y Android. Sin backend, sin login, gratis.                                                                                  |
+| ☁️ **Backup en la nube** | Opcional. Con tu sesión iniciada, una copia diaria de movimientos y saldos se guarda sola en Supabase. Se puede restaurar cualquier día.                   |
+| 📱 **Instalable**        | PWA en modo oscuro para iPhone y Android. Gratis. Funciona sin cuenta; la sesión solo hace falta para el backup.                                           |
 
 > [!NOTE]
 > La app **necesita internet**: la transcripción y el parsing los hace Groq. No hay modo offline. Sin conexión verás "Sin conexión" con un botón "Reintentar", que vuelve a enviar el audio o el texto sin que tengas que repetir la frase.
@@ -90,7 +92,7 @@ npm run dev
 Abre `http://localhost:5173`. La primera vez la app pide tu API key de Groq y, si quieres, los saldos iniciales de cada cuenta.
 
 > [!IMPORTANT]
-> La API key **no va en el código ni en un `.env`**. Se pega en la app y se guarda solo en el IndexedDB de tu teléfono. Si Groq la rechaza, la app abre un modal para pegar una nueva y reintenta con el mismo audio o texto.
+> La API key de Groq **no va en el código ni en un `.env`**. Se pega en la app y se guarda solo en el IndexedDB de tu teléfono. Si Groq la rechaza, la app abre un modal para pegar una nueva y reintenta con el mismo audio o texto.
 
 ## Scripts
 
@@ -110,9 +112,10 @@ src/
 ├── domain/        Lógica pura y con tests: tipos, categorías, cuentas,
 │                  regla de fecha, balance, validación (Zod), formato, agrupación
 ├── db/            Dexie: esquema y repositorios (movimientos, cuentas, ajustes)
-├── services/      audioRecorder.ts (grabación) y groq.ts (transcripción y parsing)
+├── services/      audioRecorder.ts (grabación), groq.ts (transcripción y parsing),
+│                  backup.ts, autoBackup.ts, backupErrors.ts y supabase.ts (backup)
 ├── hooks/         useMovements, useMonthlyBalance, useAccounts,
-│                  useRecorder, useVoiceEntry, useApiKey
+│                  useRecorder, useVoiceEntry, useApiKey, useSession
 ├── components/    Atomic design
 │   ├── atoms/        Button, Amount, Input, Select, FilterChip
 │   ├── molecules/    MovementRow, SearchInput, FormField
@@ -154,17 +157,47 @@ Los ids están en inglés y los textos en español (`src/domain/categories.ts`).
 
 </details>
 
+## Backup en la nube
+
+El teléfono sigue siendo la fuente de verdad. [Supabase](https://supabase.com) guarda **una copia completa por día** (movimientos y saldos) en la tabla `backups`. La copia de hoy se reemplaza con cada cambio y las de días anteriores nunca se borran.
+
+- **Qué se sube:** movimientos (incluidos los desactivados) y saldos. **No se sube** la API key de Groq.
+- **Cuándo:** con la sesión iniciada, al abrir la app, al iniciar sesión, al volver la conexión y 5 s después de cada cambio. Si el teléfono no tiene movimientos no sube nada, para no pisar un backup con una base vacía.
+- **Restaurar:** en Cuentas → Backup en la nube, eliges una fecha y confirmas. Reemplaza los movimientos y saldos del teléfono; la API key de Groq se conserva.
+- **Login:** email con código de 6 dígitos. El registro está cerrado: solo entra el usuario creado en el panel.
+
+<details>
+<summary><b>Configurar Supabase (una vez)</b></summary>
+
+1. Crear un proyecto (región `sa-east-1`).
+2. SQL Editor → ejecutar [`supabase/migrations/0001_backups.sql`](supabase/migrations/0001_backups.sql) (tabla `backups` con RLS).
+3. Authentication → Users → **Add user** con tu email y **Auto Confirm User**.
+4. Authentication → Sign In / Providers → desactivar **Allow new users to sign up**.
+5. Authentication → Emails → plantilla **Magic Link**: el cuerpo debe mostrar `{{ .Token }}` para que llegue el código.
+6. Copiar [`.env.example`](.env.example) a `.env.local` con la URL y la publishable key del proyecto, y poner las mismas variables en Vercel.
+7. Agregar la URL del proyecto a `connect-src` en [`vercel.json`](vercel.json).
+
+Sin las variables de entorno el backup no aparece y la app funciona igual que antes.
+
+</details>
+
+**Celular nuevo o datos borrados:** abre la app, pega tu API key de Groq, ve a Cuentas → Backup en la nube, inicia sesión con tu email y restaura la fecha más reciente.
+
+> [!TIP]
+> En iPhone, instala la app en la pantalla de inicio. Si la usas solo desde Safari y pasan 7 días sin abrirla, iOS borra los datos del sitio (movimientos y sesión).
+
 ## Seguridad y privacidad
 
-- **Todo queda en tu teléfono.** No hay backend ni cuentas de usuario. Lo único que sale del dispositivo es el audio grabado y su texto, que van a Groq. Groq no guarda las peticiones por defecto, y con Zero Data Retention activo tampoco las retiene para revisar abusos.
-- **CSP estricta** en [`vercel.json`](vercel.json): solo recursos del propio origen y conexiones a `api.groq.com`. También envía `X-Content-Type-Options: nosniff` y `Referrer-Policy: no-referrer`.
+- **Tus datos viven en tu teléfono.** Salen solo dos cosas: el audio y su texto, que van a Groq, y el backup diario, que va a tu proyecto de Supabase si iniciaste sesión. Groq no guarda las peticiones por defecto, y con Zero Data Retention activo tampoco las retiene para revisar abusos.
+- **Backup protegido con RLS:** cada fila solo la puede leer y escribir su dueño. La publishable key es pública por diseño; sin tu sesión no ve nada.
+- **CSP estricta** en [`vercel.json`](vercel.json): solo recursos del propio origen y conexiones a `api.groq.com` y al proyecto de Supabase. También envía `X-Content-Type-Options: nosniff` y `Referrer-Policy: no-referrer`.
 - **Fuentes self-hosted** con `@fontsource`, sin Google Fonts ni otros CDN.
 - No se usa `dangerouslySetInnerHTML`.
 - Versiones exactas en `package.json` y `npm audit` limpio.
 
 ## Deploy
 
-La app se despliega en **Vercel**, que aplica los headers de [`vercel.json`](vercel.json).
+La app se despliega en **Vercel**, que aplica los headers de [`vercel.json`](vercel.json). Para el backup, configura `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en Settings → Environment Variables **antes** del deploy: Vite las mete en la app al compilar.
 
 ```bash
 npm audit
@@ -183,10 +216,12 @@ Después, en Chrome Android: abre la URL → menú ⋮ → **Instalar app**. En 
 - [ ] Modo avión → aparece "Sin conexión" y "Reintentar" reenvía el audio
 - [ ] Editar un movimiento conserva su fecha
 - [ ] Los saldos de las cuentas cuadran después de crear, editar y eliminar
+- [ ] Iniciar sesión en Backup en la nube y ver "Último backup" con la fecha de hoy
+- [ ] Restaurar en un navegador limpio deja los mismos movimientos y saldos
 
 ## Fuera de alcance
 
-Fuera de esta versión: WhatsApp, gráficas, tarjeta de crédito, multiusuario, sincronización en la nube, fechas que no sean hoy o ayer, modo offline y exportar a JSON.
+Fuera de esta versión: WhatsApp, gráficas, tarjeta de crédito, multiusuario, sincronización entre varios dispositivos, fechas que no sean hoy o ayer, modo offline y exportar a JSON.
 
 ---
 

@@ -23,21 +23,21 @@ Celular (Dexie, fuente de verdad) ── snapshot JSON ──▶ Supabase: tabla
 
 ## Decisiones propuestas
 
-| Decisión | Propuesta | Por qué |
-|---|---|---|
-| Proveedor | Supabase (Postgres + Auth + API REST) | Postgres administrado, RLS en la base, sin backend propio. |
-| Región | `sa-east-1` (São Paulo) | Es la más cercana a Colombia. |
-| Formato | Una fila `jsonb` por usuario y día | Restaurar es leer una fila. No hay tablas espejo que mantener. |
-| Login | Email con código de 6 dígitos (OTP), `shouldCreateUser: false` | Sin contraseña. La cuenta se crea a mano en el panel y el registro queda desactivado: nadie más puede abrir cuenta. |
-| Cuándo se sube | 5 s después del último cambio, al abrir la app y al volver la conexión | Agrupa cambios seguidos. Si no hay internet, queda pendiente y se reintenta. |
-| Cómo se detecta un cambio | Hooks de Dexie (`creating`, `updating`, `deleting`) en `movements` y `accounts` | No hay que tocar los repositorios. |
-| Sin conexión | Sin cola ni marca de pendiente: al abrir la app y en cada evento `online` se sube siempre | El snapshot es el estado completo, así que basta con mandar el último. Un `upsert` por apertura es barato. |
-| Guardia anti-borrado | **Nunca subir un snapshot sin movimientos** | Si se borran los datos del navegador y la app arranca vacía, no debe pisar el backup de hoy con una base vacía. |
-| Restaurar | Elegir fecha → confirmar → validar con zod → reemplazar `movements` y `accounts` en una sola transacción | Si el JSON no es válido no se toca nada. Si falla a mitad, Dexie revierte. |
-| Retención | Ninguna: se guardan todos los días, para siempre | Decisión tuya. El espacio usado crece con el tiempo (ver Riesgos). |
-| Sesión | Abierta hasta que cierres sesión. El token de acceso dura 1 h y `supabase-js` lo renueva solo | Sin límite de tiempo por defecto. Instalar la app en la pantalla de inicio evita que iOS borre los datos del sitio. |
-| Dónde va la UI | Sección "Backup" al final de `AccountsPage` | No hace falta otra pestaña. |
-| Claves en el cliente | URL del proyecto y la anon/publishable key en variables `VITE_*` | Son públicas a propósito: la protección está en RLS + la sesión. La `service_role` key nunca va al cliente. |
+| Decisión                  | Propuesta                                                                                                | Por qué                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Proveedor                 | Supabase (Postgres + Auth + API REST)                                                                    | Postgres administrado, RLS en la base, sin backend propio.                                                          |
+| Región                    | `sa-east-1` (São Paulo)                                                                                  | Es la más cercana a Colombia.                                                                                       |
+| Formato                   | Una fila `jsonb` por usuario y día                                                                       | Restaurar es leer una fila. No hay tablas espejo que mantener.                                                      |
+| Login                     | Email con código de 6 dígitos (OTP), `shouldCreateUser: false`                                           | Sin contraseña. La cuenta se crea a mano en el panel y el registro queda desactivado: nadie más puede abrir cuenta. |
+| Cuándo se sube            | 5 s después del último cambio, al abrir la app y al volver la conexión                                   | Agrupa cambios seguidos. Si no hay internet, queda pendiente y se reintenta.                                        |
+| Cómo se detecta un cambio | Hooks de Dexie (`creating`, `updating`, `deleting`) en `movements` y `accounts`                          | No hay que tocar los repositorios.                                                                                  |
+| Sin conexión              | Sin cola ni marca de pendiente: al abrir la app y en cada evento `online` se sube siempre                | El snapshot es el estado completo, así que basta con mandar el último. Un `upsert` por apertura es barato.          |
+| Guardia anti-borrado      | **Nunca subir un snapshot sin movimientos**                                                              | Si se borran los datos del navegador y la app arranca vacía, no debe pisar el backup de hoy con una base vacía.     |
+| Restaurar                 | Elegir fecha → confirmar → validar con zod → reemplazar `movements` y `accounts` en una sola transacción | Si el JSON no es válido no se toca nada. Si falla a mitad, Dexie revierte.                                          |
+| Retención                 | Ninguna: se guardan todos los días, para siempre                                                         | Decisión tuya. El espacio usado crece con el tiempo (ver Riesgos).                                                  |
+| Sesión                    | Abierta hasta que cierres sesión. El token de acceso dura 1 h y `supabase-js` lo renueva solo            | Sin límite de tiempo por defecto. Instalar la app en la pantalla de inicio evita que iOS borre los datos del sitio. |
+| Dónde va la UI            | Sección "Backup" al final de `AccountsPage`                                                              | No hace falta otra pestaña.                                                                                         |
+| Claves en el cliente      | URL del proyecto y la anon/publishable key en variables `VITE_*`                                         | Son públicas a propósito: la protección está en RLS + la sesión. La `service_role` key nunca va al cliente.         |
 
 ## Esquema (`supabase/migrations/0001_backups.sql`)
 
@@ -69,15 +69,15 @@ Forma de `data`:
 
 ## Seguridad
 
-| Capa | Qué protege |
-|---|---|
-| HTTPS | Los datos en tránsito |
-| Sesión (JWT) | Solo tú lees y escribes |
-| RLS | Con la anon key sola no se ve ninguna fila |
-| Registro desactivado + `shouldCreateUser: false` | Nadie más puede crear cuenta |
-| Cifrado en reposo de Supabase | El disco del servidor |
-| Sin `settings` en el snapshot | La key de Groq queda solo en el celular |
-| CSP `connect-src` | La app solo habla con su origen, Groq y tu proyecto de Supabase |
+| Capa                                             | Qué protege                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| HTTPS                                            | Los datos en tránsito                                           |
+| Sesión (JWT)                                     | Solo tú lees y escribes                                         |
+| RLS                                              | Con la anon key sola no se ve ninguna fila                      |
+| Registro desactivado + `shouldCreateUser: false` | Nadie más puede crear cuenta                                    |
+| Cifrado en reposo de Supabase                    | El disco del servidor                                           |
+| Sin `settings` en el snapshot                    | La key de Groq queda solo en el celular                         |
+| CSP `connect-src`                                | La app solo habla con su origen, Groq y tu proyecto de Supabase |
 
 ## Riesgos
 
@@ -93,6 +93,7 @@ Forma de `data`:
 Cada tarea deja la app funcionando y con los tests pasando.
 
 ### 0. Proyecto de Supabase (lo haces tú en el panel)
+
 - [ ] Crear el proyecto en `sa-east-1`.
 - [ ] Ejecutar `supabase/migrations/0001_backups.sql` en el SQL editor.
 - [ ] Authentication → Users → crear tu usuario con tu email.
@@ -101,6 +102,7 @@ Cada tarea deja la app funcionando y con los tests pasando.
 - [ ] Copiar la URL y la anon/publishable key a `.env.local` (ya está ignorado por `*.local`) y a las variables de entorno de Vercel.
 
 ### 1. Servicio de backup
+
 - [x] `@supabase/supabase-js@2.119.2` (versión exacta, como el resto de `package.json`).
 - [x] `src/services/supabase.ts`: cliente `supabase` (es `null` si faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_PUBLISHABLE_KEY`; la app sigue igual) y `createSupabaseBackupStore(client)` sobre la tabla `backups`. Variables documentadas en `.env.example`.
 - [x] `src/services/backup.ts` con `createBackupService(store, db, delayMs)`. Recibe un `BackupStore` (`put`, `list`, `get`) para poder probarlo sin red:
@@ -113,11 +115,13 @@ Cada tarea deja la app funcionando y con los tests pasando.
 - [x] `supabase/migrations/0001_backups.sql` con el esquema de arriba.
 
 ### 2. Disparo automático
+
 - [x] `src/services/autoBackup.ts` → `startAutoBackup(auth, backup)`: hooks de Dexie (`creating`, `updating`, `deleting`) en `movements` y `accounts` que llaman a `schedule()`; `upload()` con `INITIAL_SESSION` (app abierta con sesión guardada), `SIGNED_IN` y el evento `online`. Todo solo con sesión; con `SIGNED_OUT` se detiene.
 - [x] `main.tsx` lo arranca si hay configuración de Supabase. `backupService` se crea una vez en `src/services/supabase.ts`.
 - [x] `src/services/autoBackup.test.ts`: sin sesión no hace nada; sube al abrir con sesión y al iniciar sesión; programa backup tras crear movimientos y cambiar saldos; sube al volver la conexión; se detiene con `SIGNED_OUT` y con `stop()`; una subida fallida no rompe nada.
 
 ### 3. Pantalla
+
 - [x] `src/features/accounts/BackupSection.tsx` al final de `AccountsPage` (es de `features/` porque usa servicios, como las páginas). No se muestra si Supabase no está configurado.
   - Sin sesión: email → "Enviar código" (`signInWithOtp` con `shouldCreateUser: false`) → código → "Entrar" (`verifyOtp`). "Usar otro email" vuelve al paso anterior.
   - Con sesión: "Último backup: <fecha>", "Subir ahora", selector con todas las fechas + "Restaurar", el email de la sesión y "Cerrar sesión".
@@ -130,11 +134,13 @@ Cada tarea deja la app funcionando y con los tests pasando.
 - [ ] Probar el login real con tu email.
 
 ### 4. Configuración
-- [ ] `vercel.json`: `connect-src 'self' https://api.groq.com https://<proyecto>.supabase.co`.
-- [ ] README: qué se sube y qué no, cómo crear el proyecto (tarea 0), cómo restaurar en un celular nuevo.
-- [ ] `npm run lint`, `npm test`, `npm run build`.
+
+- [x] `vercel.json`: `connect-src 'self' https://api.groq.com https://cdueyiqkwfuvdutuynxg.supabase.co` (solo tu proyecto, no `*.supabase.co`).
+- [x] README: sección "Backup en la nube" (qué se sube y qué no, cuándo, restaurar, configurar Supabase, celular nuevo), seguridad, deploy con las variables en Vercel y checklist.
+- [x] `npm run lint`, `npm test` (74), `npm run build`.
 
 ### 5. Verificación
+
 - [ ] En el navegador local: crear movimientos, ver la fila de hoy en el panel de Supabase con los datos correctos.
 - [ ] Modo avión: crear un movimiento, quitar el modo avión y confirmar que sube solo.
 - [ ] Perfil de navegador nuevo (o borrar datos del sitio): iniciar sesión, restaurar y comparar saldos y movimientos.
