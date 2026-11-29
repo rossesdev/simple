@@ -1,6 +1,7 @@
 import { ACCOUNT_IDS, ACCOUNT_NAMES, DEFAULT_ACCOUNT_ID } from '../domain/accounts';
 import { EXPENSE_CATEGORY_LABELS, INCOME_CATEGORY_LABELS } from '../domain/categories';
 import { RELATIVE_DAYS, today } from '../domain/dateRule';
+import { parseRecurringModelResponse, type RecurringDraft } from '../domain/recurring';
 import { MOVEMENT_TYPES } from '../domain/types';
 import { type MovementDraft, parseModelResponse } from '../domain/validation';
 
@@ -30,6 +31,8 @@ export interface AiService {
   transcribe(audio: Blob, apiKey: string): Promise<string>;
   /** One spoken sentence → movement drafts. Throws AiError. */
   parse(transcript: string, apiKey: string, now?: Date): Promise<MovementDraft[]>;
+  /** One spoken sentence → a recurring purchase to create. Throws AiError. */
+  parseRecurring(transcript: string, apiKey: string): Promise<RecurringDraft>;
 }
 
 const CATEGORY_IDS = [
@@ -66,11 +69,32 @@ const RESPONSE_SCHEMA = {
   additionalProperties: false,
 };
 
+const RECURRING_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: { type: 'string' },
+    amount: { type: 'integer' },
+    category: nullableEnum(Object.keys(EXPENSE_CATEGORY_LABELS)),
+    accountId: { type: 'string', enum: [...ACCOUNT_IDS] },
+    dueDay: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+  },
+  required: ['name', 'amount', 'category', 'accountId', 'dueDay'],
+  additionalProperties: false,
+};
+
 function list(labels: Readonly<Record<string, string>>): string {
   return Object.entries(labels)
     .map(([id, label]) => `${id} (${label})`)
     .join(', ');
 }
+
+/** Rules both prompts share: accounts and how Colombians say amounts. */
+const ACCOUNT_RULES = [
+  `Accounts: ${ACCOUNT_IDS.map((id) => `${id} (${ACCOUNT_NAMES[id]})`).join(', ')}. "Ahorros" also means the savings account and its debit card.`,
+  `If no payment method or account is mentioned, use ${DEFAULT_ACCOUNT_ID}.`,
+];
+const AMOUNT_RULE =
+  'amount is an integer in Colombian pesos, no decimals. Colombian phrasing: "mil" = 1000 ("20 mil" = 20000, "veinte mil" = 20000), "una luca" = 1000, "dos lucas" = 2000, "un palo" = 1000000, "medio palo" = 500000, "20.000" = 20000 (dots are thousand separators).';
 
 export function buildSystemPrompt(now: Date = new Date()): string {
   return [
@@ -80,13 +104,23 @@ export function buildSystemPrompt(now: Date = new Date()): string {
     `Expense categories: ${list(EXPENSE_CATEGORY_LABELS)}.`,
     `Income categories: ${list(INCOME_CATEGORY_LABELS)}.`,
     'Transfers have category null.',
-    `Accounts: ${ACCOUNT_IDS.map((id) => `${id} (${ACCOUNT_NAMES[id]})`).join(', ')}. "Ahorros" also means the savings account and its debit card.`,
-    `If no payment method or account is mentioned, use ${DEFAULT_ACCOUNT_ID}.`,
+    ...ACCOUNT_RULES,
     'For income, accountId is the account that receives the money. For transfers, accountId is the source and toAccountId the destination; toAccountId is null for anything else.',
     'date is "today" unless the sentence says yesterday ("ayer"). Never any other date.',
     'One sentence can contain several movements: return one item per movement.',
-    'amount is an integer in Colombian pesos, no decimals. Colombian phrasing: "mil" = 1000 ("20 mil" = 20000, "veinte mil" = 20000), "una luca" = 1000, "dos lucas" = 2000, "un palo" = 1000000, "medio palo" = 500000, "20.000" = 20000 (dots are thousand separators).',
+    AMOUNT_RULE,
     'description: 1 to 4 words in Spanish, capitalized, naming what it was (e.g. "Almuerzo", "Suscripción", "Abono deuda apartamento").',
+  ].join('\n');
+}
+
+export function buildRecurringPrompt(): string {
+  return [
+    'You turn one sentence in Colombian Spanish into a monthly recurring purchase (subscription, bill, groceries, pet food…) for a personal expense tracker.',
+    `Expense categories: ${list(EXPENSE_CATEGORY_LABELS)}. Use null if none fits.`,
+    ...ACCOUNT_RULES,
+    AMOUNT_RULE,
+    'dueDay is the day of the month it is due, 1 to 31 ("cada 15", "el 5 de cada mes", "los primeros de mes" = 1, "fin de mes" = 31). null if the sentence gives no day.',
+    'name: 1 to 4 words in Spanish, capitalized, naming the purchase (e.g. "Netflix", "Comida perros", "Mercado").',
   ].join('\n');
 }
 
@@ -124,6 +158,37 @@ export function createGroqService(fetchFn: typeof fetch = (...args) => fetch(...
     }
   }
 
+  /** Strict JSON Schema chat completion. Returns the model's parsed JSON, unchecked. */
+  async function chat(
+    apiKey: string,
+    system: string,
+    transcript: string,
+    name: string,
+    schema: object,
+  ): Promise<unknown> {
+    const body = (await post(
+      '/chat/completions',
+      apiKey,
+      JSON.stringify({
+        model: PARSING_MODEL,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: transcript },
+        ],
+        response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+        temperature: 0,
+      }),
+      true,
+    )) as ChatResponse;
+    const text = body?.choices?.[0]?.message?.content;
+    if (!text) throw new AiError('bad-response');
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new AiError('bad-response');
+    }
+  }
+
   return {
     async transcribe(audio, apiKey) {
       const form = new FormData();
@@ -139,33 +204,29 @@ export function createGroqService(fetchFn: typeof fetch = (...args) => fetch(...
     },
 
     async parse(transcript, apiKey, now = new Date()) {
-      const body = (await post(
-        '/chat/completions',
+      const json = await chat(
         apiKey,
-        JSON.stringify({
-          model: PARSING_MODEL,
-          messages: [
-            { role: 'system', content: buildSystemPrompt(now) },
-            { role: 'user', content: transcript },
-          ],
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name: 'movements', strict: true, schema: RESPONSE_SCHEMA },
-          },
-          temperature: 0,
-        }),
-        true,
-      )) as ChatResponse;
-
-      let drafts: MovementDraft[] | null;
-      try {
-        const text = body?.choices?.[0]?.message?.content;
-        drafts = text ? parseModelResponse(JSON.parse(text), now) : null;
-      } catch {
-        drafts = null;
-      }
+        buildSystemPrompt(now),
+        transcript,
+        'movements',
+        RESPONSE_SCHEMA,
+      );
+      const drafts = parseModelResponse(json, now);
       if (!drafts) throw new AiError('bad-response');
       return drafts;
+    },
+
+    async parseRecurring(transcript, apiKey) {
+      const json = await chat(
+        apiKey,
+        buildRecurringPrompt(),
+        transcript,
+        'recurring',
+        RECURRING_SCHEMA,
+      );
+      const draft = parseRecurringModelResponse(json);
+      if (!draft) throw new AiError('bad-response');
+      return draft;
     },
   };
 }

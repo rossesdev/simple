@@ -33,7 +33,7 @@ export function startAutoBackup(
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') setTimeout(uploadNow, 0);
   });
 
-  const tables = [db.movements, db.accounts] as const;
+  const tables = [db.movements, db.accounts, db.recurring] as const;
   for (const table of tables) {
     table.hook('creating', onChange);
     table.hook('updating', onChange);

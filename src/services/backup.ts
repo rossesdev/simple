@@ -14,7 +14,7 @@ export interface BackupService {
   /** Uploads today's snapshot. Returns false, without uploading, when there are no movements. */
   upload(): Promise<boolean>;
   list(): Promise<string[]>;
-  /** Replaces the phone's movements and accounts with the backup of `date`. Settings are kept. */
+  /** Replaces the phone's movements, accounts and recurring purchases with the backup of `date`. Settings are kept. */
   restore(date: string): Promise<void>;
   /** Uploads `delayMs` after the last call, so a burst of changes is one upload. */
   schedule(): void;
@@ -29,11 +29,12 @@ export function createBackupService(
 
   async function exportSnapshot(): Promise<Snapshot> {
     // One read transaction, so movements and balances come from the same moment.
-    return db.transaction('r', db.movements, db.accounts, async () => ({
+    return db.transaction('r', db.movements, db.accounts, db.recurring, async () => ({
       version: db.verno,
       exportedAt: new Date().toISOString(),
       movements: await db.movements.toArray(),
       accounts: await db.accounts.toArray(),
+      recurring: await db.recurring.toArray(),
     }));
   }
 
@@ -53,11 +54,13 @@ export function createBackupService(
     async restore(date) {
       // Validated before the transaction: a bad backup leaves the phone untouched.
       const snapshot = parseSnapshot(await store.get(date), db.verno);
-      await db.transaction('rw', db.movements, db.accounts, async () => {
+      await db.transaction('rw', db.movements, db.accounts, db.recurring, async () => {
         await db.movements.clear();
         await db.accounts.clear();
+        await db.recurring.clear();
         await db.movements.bulkAdd(snapshot.movements);
         await db.accounts.bulkAdd(snapshot.accounts);
+        await db.recurring.bulkAdd(snapshot.recurring);
       });
     },
 

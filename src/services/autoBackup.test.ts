@@ -4,6 +4,7 @@ import type { AuthChangeEvent, Session, SupabaseClient } from '@supabase/supabas
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAccountRepository } from '../db/accountRepository';
+import { createRecurringRepository } from '../db/recurringRepository';
 import { AppDatabase } from '../db/db';
 import { createMovementRepository } from '../db/movementRepository';
 import { today } from '../domain/dateRule';
@@ -75,13 +76,23 @@ describe('startAutoBackup', () => {
     await vi.waitFor(() => expect(backup.upload).toHaveBeenCalledTimes(2));
   });
 
-  it('schedules a backup after movements and balances change', async () => {
+  it('schedules a backup after movements, balances and recurring purchases change', async () => {
     emit('INITIAL_SESSION', session);
     await addLunch();
     expect(backup.schedule).toHaveBeenCalled();
 
     backup.schedule.mockClear();
     await createAccountRepository(db).setBalance('ahorros', 1000);
+    expect(backup.schedule).toHaveBeenCalled();
+
+    backup.schedule.mockClear();
+    await createRecurringRepository(db).create({
+      name: 'Netflix',
+      amount: 45000,
+      category: 'subscriptions',
+      accountId: 'nequi',
+      dueDay: 15,
+    });
     expect(backup.schedule).toHaveBeenCalled();
   });
 

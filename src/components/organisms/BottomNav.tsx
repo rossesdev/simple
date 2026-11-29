@@ -1,7 +1,7 @@
-import { IconList, IconWallet } from '@tabler/icons-react';
+import { IconList, IconRepeat, IconWallet } from '@tabler/icons-react';
 import type { ReactElement } from 'react';
 
-export type MainTab = 'movements' | 'accounts';
+export type MainTab = 'movements' | 'recurring' | 'accounts';
 
 interface BottomNavProps {
   active: MainTab;
@@ -10,6 +10,7 @@ interface BottomNavProps {
 
 const TABS = [
   { id: 'movements', label: 'Movimientos', Icon: IconList },
+  { id: 'recurring', label: 'Fijos', Icon: IconRepeat },
   { id: 'accounts', label: 'Cuentas', Icon: IconWallet },
 ] as const;
 

@@ -1,12 +1,13 @@
 import { Dexie, type EntityTable } from 'dexie';
 
 import { ACCOUNT_IDS, ACCOUNT_NAMES } from '../domain/accounts';
-import type { Account, Movement, Setting } from '../domain/types';
+import type { Account, Movement, Recurring, Setting } from '../domain/types';
 
 export class AppDatabase extends Dexie {
   movements!: EntityTable<Movement, 'id'>;
   accounts!: EntityTable<Account, 'id'>;
   settings!: EntityTable<Setting, 'key'>;
+  recurring!: EntityTable<Recurring, 'id'>;
 
   constructor(name = 'simple-track') {
     super(name);
@@ -21,6 +22,11 @@ export class AppDatabase extends Dexie {
     this.version(2)
       .stores({})
       .upgrade((tx) => tx.table('settings').delete('geminiApiKey'));
+    // Recurring purchases; a payment is a movement linked by `recurringId` + `period`.
+    this.version(3).stores({
+      movements: '++id, date, type, category, accountId, recurringId',
+      recurring: '++id',
+    });
 
     // Runs once, when the database is first created.
     this.on('populate', (tx) =>

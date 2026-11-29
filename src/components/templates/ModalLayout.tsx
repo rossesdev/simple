@@ -1,3 +1,4 @@
+import { IconX } from '@tabler/icons-react';
 import { type ReactElement, type ReactNode, useEffect } from 'react';
 
 interface ModalLayoutProps {
@@ -37,7 +38,19 @@ export function ModalLayout({ title, children, actions, onClose }: ModalLayoutPr
         aria-label={title}
         className="relative flex max-h-[90dvh] flex-col gap-4 rounded-t-lg bg-surface-2 px-6 pt-6 pb-[max(24px,env(safe-area-inset-bottom))]"
       >
-        <h2 className="text-title font-medium">{title}</h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-title font-medium">{title}</h2>
+          {onClose && (
+            <button
+              type="button"
+              aria-label="Cerrar"
+              onClick={onClose}
+              className="-m-2 p-2 text-ink-muted"
+            >
+              <IconX size={24} aria-hidden />
+            </button>
+          )}
+        </div>
         {/* Side padding keeps borders and focus rings from being clipped by the scroll box. */}
         <div className="-mx-1 flex flex-col gap-2 overflow-y-auto px-1 pb-1">{children}</div>
         {actions && <div className="flex gap-3 [&>*]:flex-1">{actions}</div>}

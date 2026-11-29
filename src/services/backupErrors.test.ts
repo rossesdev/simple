@@ -28,7 +28,8 @@ describe('backupErrorMessage', () => {
 
   it('maps a paused project, an invalid session, and anything else', () => {
     expect(backupErrorMessage({ status: 540 })).toMatch(/pausa/);
-    expect(backupErrorMessage({ code: '42501', status: 403 })).toMatch(/sesión no es válida/);
+    expect(backupErrorMessage({ code: '42501', status: 403 })).toMatch(/permiso sobre la tabla/);
+    expect(backupErrorMessage({ code: 'PGRST301', status: 401 })).toMatch(/sesión no es válida/);
     expect(backupErrorMessage(new Error('boom'))).toBe('No se pudo. Intenta otra vez.');
     expect(backupErrorMessage(undefined)).toBe('No se pudo. Intenta otra vez.');
   });

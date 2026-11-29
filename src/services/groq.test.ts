@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AiError, buildSystemPrompt, createGroqService } from './groq';
+import { AiError, buildRecurringPrompt, buildSystemPrompt, createGroqService } from './groq';
 
 const now = new Date(2026, 10, 23, 12, 0);
 
@@ -147,5 +147,41 @@ describe('groq parser', () => {
     expect(prompt).toContain('Today is 2026-11-23');
     expect(prompt).toContain('un palo');
     expect(prompt).toContain('otros');
+  });
+});
+
+describe('groq recurring parser', () => {
+  it('asks for one recurring purchase with a strict schema', async () => {
+    const draft = {
+      name: 'Netflix',
+      amount: 45000,
+      category: 'subscriptions',
+      accountId: 'nequi',
+      dueDay: 15,
+    };
+    const fetchFn = vi.fn().mockResolvedValue(chat(JSON.stringify(draft)));
+
+    expect(await createGroqService(fetchFn).parseRecurring('netflix 45 mil cada 15', 'k')).toEqual(
+      draft,
+    );
+    const body = JSON.parse((fetchFn.mock.calls[0] as [string, RequestInit])[1].body as string);
+    const { name, schema } = body.response_format.json_schema;
+    expect(name).toBe('recurring');
+    expect(schema.additionalProperties).toBe(false);
+    expect(schema.required).toEqual(Object.keys(schema.properties));
+    expect(body.messages[0].content).toContain('dueDay');
+  });
+
+  it('reports bad replies', async () => {
+    const withReply = (response: Response): Promise<unknown> =>
+      createGroqService(vi.fn().mockResolvedValue(response)).parseRecurring('x', 'k');
+    expect(await kindOf(withReply(chat('no json')))).toBe('bad-response');
+    expect(await kindOf(withReply(chat(JSON.stringify({ name: 'x' }))))).toBe('bad-response');
+    expect(await kindOf(withReply(groqError(401)))).toBe('invalid-key');
+  });
+
+  it('shares the amount and account rules', () => {
+    expect(buildRecurringPrompt()).toContain('un palo');
+    expect(buildRecurringPrompt()).toContain('otros');
   });
 });

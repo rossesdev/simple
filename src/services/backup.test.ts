@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountRepository } from '../db/accountRepository';
 import { AppDatabase } from '../db/db';
 import { createMovementRepository } from '../db/movementRepository';
+import { createRecurringRepository } from '../db/recurringRepository';
 import { createSettingsRepository } from '../db/settingsRepository';
 import type { Snapshot } from '../domain/backup';
 import { today } from '../domain/dateRule';
@@ -25,8 +26,37 @@ function memoryStore(): BackupStore & { rows: Map<string, Snapshot> } {
   };
 }
 
-async function contents(): Promise<{ movements: unknown[]; accounts: unknown[] }> {
-  return { movements: await db.movements.toArray(), accounts: await db.accounts.toArray() };
+async function contents(): Promise<{
+  movements: unknown[];
+  accounts: unknown[];
+  recurring: unknown[];
+}> {
+  return {
+    movements: await db.movements.toArray(),
+    accounts: await db.accounts.toArray(),
+    recurring: await db.recurring.toArray(),
+  };
+}
+
+async function addNetflixPaid(): Promise<void> {
+  const recurringId = await createRecurringRepository(db).create({
+    name: 'Netflix',
+    amount: 45000,
+    category: 'subscriptions',
+    accountId: 'nequi',
+    dueDay: 15,
+  });
+  await createMovementRepository(db).createPayment(
+    {
+      type: 'expense',
+      amount: 45000,
+      category: 'subscriptions',
+      accountId: 'nequi',
+      description: 'Netflix',
+      date: today(),
+    },
+    { recurringId, period: today().slice(0, 7) },
+  );
 }
 
 async function addLunch(): Promise<void> {
@@ -65,6 +95,7 @@ describe('backupService', () => {
     const backup = createBackupService(store, db);
     await createAccountRepository(db).setBalance('ahorros', 500000);
     await addLunch();
+    await addNetflixPaid();
     await createSettingsRepository(db).setApiKey('gsk_test');
     const before = await contents();
 
@@ -96,6 +127,22 @@ describe('backupService', () => {
     await expect(backup.restore('2026-01-03')).rejects.toThrow();
 
     expect(await contents()).toEqual(before);
+  });
+
+  it('restores a backup from before recurring purchases', async () => {
+    const store = memoryStore();
+    const backup = createBackupService(store, db);
+    await addLunch();
+    await backup.upload();
+    const old: Partial<Snapshot> = { ...store.rows.get(today())!, version: 2 };
+    delete old.recurring;
+    store.rows.set('2026-01-01', old as Snapshot);
+    await addNetflixPaid();
+
+    await backup.restore('2026-01-01');
+
+    expect(await db.recurring.count()).toBe(0);
+    expect(await db.movements.count()).toBe(1);
   });
 
   it('groups a burst of changes into one upload', async () => {

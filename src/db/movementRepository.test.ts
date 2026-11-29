@@ -12,6 +12,7 @@ import {
 } from './movementRepository';
 import { createSettingsRepository } from './settingsRepository';
 import { createAccountRepository } from './accountRepository';
+import { createRecurringRepository } from './recurringRepository';
 
 let db: AppDatabase;
 let repository: MovementRepository;
@@ -141,5 +142,90 @@ describe('accountRepository', () => {
     expect((await balances()).nequi).toBe(-15000);
     await expect(accounts.setBalance('bancolombia', 1)).rejects.toThrow();
     await expect(accounts.setBalance('nequi', 1.5)).rejects.toThrow();
+  });
+});
+
+describe('recurring payments', () => {
+  const netflix = {
+    name: 'Netflix',
+    amount: 45000,
+    category: 'subscriptions',
+    accountId: 'nequi',
+    dueDay: 15,
+  };
+  const pay = { ...lunch, amount: 45000, category: 'subscriptions', description: 'Netflix' };
+
+  it('links the payment, moves the balance and refuses a second one for the same period', async () => {
+    const recurringId = await createRecurringRepository(db).create(netflix);
+    const id = await repository.createPayment(pay, { recurringId, period: '2026-11' });
+
+    expect(await db.movements.get(id)).toMatchObject({ recurringId, period: '2026-11' });
+    expect((await balances()).nequi).toBe(-45000);
+    await expect(repository.createPayment(pay, { recurringId, period: '2026-11' })).rejects.toThrow(
+      /already paid/,
+    );
+    await repository.createPayment(pay, { recurringId, period: '2026-10' });
+    expect((await balances()).nequi).toBe(-90000);
+  });
+
+  it('keeps the link on edit and refuses to delete a payment', async () => {
+    const recurringId = await createRecurringRepository(db).create(netflix);
+    const id = await repository.createPayment(pay, { recurringId, period: '2026-11' });
+
+    await repository.update(id, { ...pay, amount: 50000 });
+    expect(await db.movements.get(id)).toMatchObject({
+      amount: 50000,
+      recurringId,
+      period: '2026-11',
+    });
+    await expect(repository.disable(id)).rejects.toThrow(/can't be deleted/);
+    expect((await balances()).nequi).toBe(-50000);
+  });
+
+  it('refuses a payment for a deleted or unknown recurring purchase', async () => {
+    const recurrings = createRecurringRepository(db);
+    const recurringId = await recurrings.create(netflix);
+    await recurrings.disable(recurringId);
+    await expect(
+      repository.createPayment(pay, { recurringId, period: '2026-11' }),
+    ).rejects.toThrow();
+    await expect(
+      repository.createPayment(pay, { recurringId: 99, period: '2026-11' }),
+    ).rejects.toThrow();
+    expect(await db.movements.count()).toBe(0);
+  });
+});
+
+describe('recurringRepository', () => {
+  it('creates monthly from its next due date, edits the template, and soft deletes', async () => {
+    const recurrings = createRecurringRepository(db);
+    const id = await recurrings.create(
+      { name: ' Perros ', amount: 180000, category: 'pets', accountId: 'efectivo', dueDay: 1 },
+      new Date(2026, 10, 29),
+    );
+    expect(await db.recurring.get(id)).toMatchObject({
+      name: 'Perros',
+      frequency: 'monthly',
+      startPeriod: '2026-12',
+      disabled: false,
+    });
+
+    await recurrings.update(id, {
+      name: 'Comida perros',
+      amount: 200000,
+      category: 'pets',
+      accountId: 'efectivo',
+      dueDay: 5,
+    });
+    expect(await db.recurring.get(id)).toMatchObject({
+      name: 'Comida perros',
+      dueDay: 5,
+      startPeriod: '2026-12',
+    });
+
+    await expect(recurrings.update(id, { name: '' })).rejects.toThrow();
+    await recurrings.disable(id);
+    expect((await db.recurring.get(id))?.disabled).toBe(true);
+    await expect(recurrings.disable(id)).rejects.toThrow();
   });
 });

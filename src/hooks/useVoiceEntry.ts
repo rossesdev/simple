@@ -18,7 +18,7 @@ export type VoiceStep =
   | { step: 'error'; message: string; source?: VoiceSource }
   | { step: 'invalid-key'; source: VoiceSource };
 
-const ERROR_MESSAGES: Record<AiErrorKind, string> = {
+export const ERROR_MESSAGES: Record<AiErrorKind, string> = {
   'invalid-key': 'Groq rechazó la API key.',
   quota: 'Llegaste al límite gratis de Groq. Intenta más tarde.',
   'too-large': 'La grabación es muy larga. Intenta con una frase más corta.',
@@ -30,7 +30,7 @@ const ERROR_MESSAGES: Record<AiErrorKind, string> = {
 const SAVE_ERROR = 'No se pudo guardar. Intenta otra vez.';
 export const NOT_HEARD = 'No te escuché. Intenta otra vez.';
 
-interface Failure {
+export interface Failure {
   source: VoiceSource;
   error: unknown;
 }
@@ -40,7 +40,7 @@ export interface VoiceEntry {
   /** Sends a finished recording to Groq: transcription, then parsing. */
   submitAudio: (audio: Blob) => Promise<void>;
   retry: () => Promise<void>;
-  /** "No, guardar": saves every movement as shown. */
+  /** "Confirmar": saves every movement as shown. */
   saveAll: () => Promise<void>;
   edit: (index: number) => void;
   /** Form result for the movement being edited; saves everything once all are valid. */
@@ -51,7 +51,7 @@ export interface VoiceEntry {
   cancel: () => void;
 }
 
-const isInvalidKey = (error: unknown): boolean =>
+export const isInvalidKey = (error: unknown): boolean =>
   error instanceof AiError && error.kind === 'invalid-key';
 
 /** Voice flow after recording: transcription → parsing → confirmation → optional edit → save. */

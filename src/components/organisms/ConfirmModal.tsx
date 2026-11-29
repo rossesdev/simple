@@ -8,9 +8,9 @@ import { ModalLayout } from '../templates/ModalLayout';
 
 interface ConfirmModalProps {
   items: readonly DraftWithErrors[];
-  /** "No, guardar": save as shown. Only offered when every movement is valid. */
+  /** "Confirmar": save as shown. Only offered when every movement is valid. */
   onSave: () => void;
-  /** "Sí, editar": open the form for the movement at `index`. */
+  /** "Editar": open the form for the movement at `index`. */
   onEdit: (index: number) => void;
   onClose: () => void;
 }
@@ -38,9 +38,9 @@ export function ConfirmModal({ items, onSave, onEdit, onClose }: ConfirmModalPro
           </Button>
         ) : (
           <>
-            <Button onClick={() => onEdit(0)}>Sí, editar</Button>
+            <Button onClick={() => onEdit(0)}>Editar</Button>
             <Button variant="primary" onClick={onSave}>
-              No, guardar
+              Confirmar
             </Button>
           </>
         )

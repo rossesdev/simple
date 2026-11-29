@@ -14,8 +14,9 @@ const MESSAGES: Record<string, string> = {
   // Usually the 60 s gap per user between codes.
   over_email_send_rate_limit: 'Espera un minuto antes de pedir otro código.',
   over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.',
-  // PostgREST: RLS denied the row, or the JWT is invalid.
-  '42501': 'Tu sesión no es válida. Cierra sesión y vuelve a entrar.',
+  // PostgREST: no grant on the table (or RLS denied the row). A setup problem, not the session.
+  '42501': 'El servidor no dio permiso sobre la tabla de backups. Revisa su configuración.',
+  // PostgREST: the JWT is invalid.
   PGRST301: 'Tu sesión no es válida. Cierra sesión y vuelve a entrar.',
   PGRST303: 'Tu sesión no es válida. Cierra sesión y vuelve a entrar.',
 };
@@ -28,5 +29,7 @@ export function backupErrorMessage(error: unknown): string {
     return 'Sin conexión con el servidor. Intenta otra vez.';
   }
   if (status === 540) return 'El proyecto de Supabase está en pausa. Reactívalo en el panel.';
+  // Logged so the real code can be read in the browser console when the message is generic.
+  console.warn('Backup error', error);
   return (code && MESSAGES[code]) || 'No se pudo. Intenta otra vez.';
 }

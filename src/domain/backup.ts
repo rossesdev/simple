@@ -1,8 +1,14 @@
 import { z } from 'zod';
 
 import { ACCOUNT_IDS } from './accounts';
-import { isCategoryValidForType } from './categories';
-import { type Account, MOVEMENT_TYPES, type Movement } from './types';
+import { EXPENSE_CATEGORY_LABELS, isCategoryValidForType } from './categories';
+import {
+  type Account,
+  MOVEMENT_TYPES,
+  type Movement,
+  RECURRENCE_FREQUENCIES,
+  type Recurring,
+} from './types';
 
 /** Full copy of the phone's data. `settings` is left out: the Groq key never leaves the phone. */
 export interface Snapshot {
@@ -11,6 +17,7 @@ export interface Snapshot {
   exportedAt: string;
   movements: Movement[];
   accounts: Account[];
+  recurring: Recurring[];
 }
 
 const movementSchema = z
@@ -24,12 +31,29 @@ const movementSchema = z
     description: z.string(),
     date: z.iso.date(),
     rawText: z.string().optional(),
+    recurringId: z.number().int().positive().optional(),
+    period: z.string().optional(),
     disabled: z.boolean(),
     createdAt: z.number().int(),
     updatedAt: z.number().int(),
   })
   .refine((m) => isCategoryValidForType(m.type, m.category))
-  .refine((m) => (m.type === 'transfer') === (m.toAccountId !== undefined));
+  .refine((m) => (m.type === 'transfer') === (m.toAccountId !== undefined))
+  .refine((m) => (m.recurringId === undefined) === (m.period === undefined));
+
+const recurringSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  amount: z.number().int().positive(),
+  category: z.string().refine((c) => Object.hasOwn(EXPENSE_CATEGORY_LABELS, c)),
+  accountId: z.enum(ACCOUNT_IDS),
+  frequency: z.enum(RECURRENCE_FREQUENCIES),
+  dueDay: z.number().int().min(1).max(31),
+  startPeriod: z.string(),
+  disabled: z.boolean(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
 
 const accountSchema = z.object({
   id: z.enum(ACCOUNT_IDS),
@@ -49,6 +73,8 @@ const snapshotSchema = z.object({
         accounts.length === ACCOUNT_IDS.length &&
         ACCOUNT_IDS.every((id) => accounts.some((a) => a.id === id)),
     ),
+  // Backups from before recurring purchases (schema v2) have none.
+  recurring: z.array(recurringSchema).default([]),
 });
 
 /** Checks a snapshot downloaded from the cloud before it replaces the phone's data. */

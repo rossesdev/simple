@@ -219,10 +219,15 @@ export function HomePage({ nav }: HomePageProps): ReactElement {
             await movementRepository.update(form.movement.id ?? -1, input);
             setForm(null);
           }}
-          onDelete={async () => {
-            await movementRepository.disable(form.movement.id ?? -1);
-            setForm(null);
-          }}
+          // A recurring payment can't be undone, so it can be fixed but not deleted.
+          onDelete={
+            form.movement.recurringId === undefined
+              ? async () => {
+                  await movementRepository.disable(form.movement.id ?? -1);
+                  setForm(null);
+                }
+              : undefined
+          }
           onCancel={() => setForm(null)}
         />
       )}

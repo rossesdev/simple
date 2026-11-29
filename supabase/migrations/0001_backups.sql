@@ -12,3 +12,7 @@ alter table backups enable row level security;
 create policy own_backups on backups for all
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+-- Newer Supabase projects don't grant table access to the API roles by default: without this,
+-- every query fails with 42501 "permission denied". RLS above still limits rows to their owner.
+grant select, insert, update on table public.backups to authenticated;

@@ -6,6 +6,8 @@ interface MicButtonProps {
   /** Groq is reading the recording: shows a spinner and blocks new recordings. */
   isLoading?: boolean;
   onToggle: () => void;
+  /** Screen-reader name while idle. */
+  label?: string;
 }
 
 // No audio levels are read, so the waveform is a steady animation, not a meter.
@@ -23,6 +25,7 @@ export function MicButton({
   isRecording,
   isLoading = false,
   onToggle,
+  label = 'Grabar movimiento',
 }: MicButtonProps): ReactElement {
   return (
     <div className="flex flex-col items-center gap-4">
@@ -43,7 +46,7 @@ export function MicButton({
         disabled={isLoading}
         aria-busy={isLoading}
         aria-label={
-          isLoading ? 'Entendiendo' : isRecording ? 'Terminar grabación' : 'Grabar movimiento'
+          isLoading ? 'Entendiendo' : isRecording ? 'Terminar grabación' : label
         }
         className={`flex size-mic items-center justify-center rounded-lg bg-accent text-on-accent transition-transform active:scale-[0.98] ${
           isRecording ? 'ring-[12px] ring-surface-1' : ''

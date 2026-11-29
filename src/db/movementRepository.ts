@@ -12,8 +12,10 @@ export interface MovementRepository {
   createMany(inputs: readonly unknown[], rawText?: string): Promise<number[]>;
   /** Keeps the original `date` and `createdAt`; only `updatedAt` changes. */
   update(id: number, input: unknown): Promise<void>;
-  /** Soft delete: hidden and excluded from every balance. */
+  /** Soft delete: hidden and excluded from every balance. Recurring payments can't be deleted. */
   disable(id: number): Promise<void>;
+  /** Saves the expense that pays one period of a recurring purchase. Refuses a second payment. */
+  createPayment(input: unknown, link: { recurringId: number; period: string }): Promise<number>;
 }
 
 export class InvalidMovementError extends Error {
@@ -85,8 +87,38 @@ export function createMovementRepository(db: AppDatabase = defaultDb): MovementR
     async disable(id) {
       await db.transaction('rw', db.movements, db.accounts, async () => {
         const movement = await getActive(id);
+        if (movement.recurringId !== undefined) {
+          throw new Error(`Movement ${id} pays a recurring purchase and can't be deleted`);
+        }
         await applyDeltas(reverseBalanceEffect(movement));
         await db.movements.update(id, { disabled: true, updatedAt: Date.now() });
+      });
+    },
+
+    async createPayment(input, { recurringId, period }) {
+      const now = new Date();
+      const valid = validOrThrow(input, { isNew: true, now });
+      return db.transaction('rw', db.movements, db.accounts, db.recurring, async () => {
+        const recurring = await db.recurring.get(recurringId);
+        if (!recurring || recurring.disabled) throw new Error(`Recurring ${recurringId} not found`);
+        // Guards a double tap: the same period is paid only once.
+        const isPaid = await db.movements
+          .where('recurringId')
+          .equals(recurringId)
+          .filter((m) => m.period === period && !m.disabled)
+          .count();
+        if (isPaid > 0) throw new Error(`Recurring ${recurringId} is already paid for ${period}`);
+        const movement: Movement = {
+          ...valid,
+          recurringId,
+          period,
+          disabled: false,
+          createdAt: now.getTime(),
+          updatedAt: now.getTime(),
+        };
+        const id = (await db.movements.add(movement)) as number;
+        await applyDeltas(balanceEffect(movement));
+        return id;
       });
     },
   };
