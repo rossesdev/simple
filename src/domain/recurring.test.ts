@@ -123,7 +123,7 @@ describe('validateRecurringInput', () => {
   it('accepts and trims a valid input', () => {
     expect(validateRecurringInput(valid)).toEqual({
       success: true,
-      data: { ...valid, name: 'Netflix' },
+      data: { ...valid, name: 'Netflix', description: '' },
     });
   });
 
@@ -146,6 +146,7 @@ describe('validateRecurringInput', () => {
       ]);
     }
     expect(validateRecurringInput({ ...valid, dueDay: null }).success).toBe(false);
+    expect(validateRecurringInput({ ...valid, description: 'x'.repeat(201) }).success).toBe(false);
   });
 });
 
@@ -158,7 +159,7 @@ describe('parseRecurringModelResponse', () => {
       accountId: 'nequi',
       dueDay: null,
     };
-    expect(parseRecurringModelResponse(json)).toEqual(json);
+    expect(parseRecurringModelResponse(json)).toEqual({ ...json, description: '' });
     expect(parseRecurringModelResponse({ name: 'Netflix' })).toBeNull();
   });
 });

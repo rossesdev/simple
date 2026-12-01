@@ -138,6 +138,7 @@ export function RecurringPage({ nav }: RecurringPageProps): ReactElement {
                 <RecurringRow
                   key={`${pending.recurring.id}:${pending.period}`}
                   name={pending.recurring.name}
+                  description={pending.recurring.description}
                   amount={pending.recurring.amount}
                   subLine={pendingSubLine(pending)}
                   isOverdue={pending.daysLeft < 0}
@@ -161,6 +162,7 @@ export function RecurringPage({ nav }: RecurringPageProps): ReactElement {
                 <RecurringRow
                   key={recurring.id}
                   name={recurring.name}
+                  description={recurring.description}
                   amount={movement.amount}
                   subLine={`Pagado · ${ACCOUNT_NAMES[movement.accountId]}`}
                   onSelect={() => setForm({ mode: 'edit', recurring })}

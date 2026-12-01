@@ -5,6 +5,7 @@ import { Amount } from '../atoms/Amount';
 
 interface RecurringRowProps {
   name: string;
+  description?: string;
   amount: number;
   subLine: string;
   /** Overdue sub line shown in danger. */
@@ -16,6 +17,7 @@ interface RecurringRowProps {
 
 export function RecurringRow({
   name,
+  description,
   amount,
   subLine,
   isOverdue = false,
@@ -45,6 +47,7 @@ export function RecurringRow({
       >
         <span className="flex min-w-0 flex-col gap-1">
           <span className="truncate text-body">{name}</span>
+          {description && <span className="truncate text-label text-ink-muted">{description}</span>}
           <span className={`truncate text-label ${isOverdue ? 'text-danger' : 'text-ink-muted'}`}>
             {subLine}
           </span>

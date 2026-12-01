@@ -39,6 +39,8 @@ export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCIES)[number];
 export interface Recurring {
   id?: number;
   name: string;
+  /** Free notes. Missing on purchases created before it existed. */
+  description?: string;
   /** COP, integer, > 0. Default for each payment; the payment itself can differ. */
   amount: number;
   category: ExpenseCategory;

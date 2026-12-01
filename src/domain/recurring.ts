@@ -11,12 +11,13 @@ import type { MovementDraft } from './validation';
 /** The fields a person (form) or the AI (parsed sentence) provides for one recurring purchase. */
 export type RecurringInput = Pick<
   Recurring,
-  'name' | 'amount' | 'category' | 'accountId' | 'dueDay'
+  'name' | 'description' | 'amount' | 'category' | 'accountId' | 'dueDay'
 >;
 
 /** Unvalidated recurring purchase as it comes from the AI or the form. */
 export interface RecurringDraft {
   name: string;
+  description: string;
   amount: number;
   category: string | null;
   accountId: string;
@@ -37,6 +38,7 @@ const DUE_DAY_ERROR = 'Elige un día entre 1 y 31';
 
 const recurringInputSchema = z.object({
   name: z.string().trim().min(1, 'Falta el nombre').max(60, 'Nombre muy largo'),
+  description: z.string().trim().max(200, 'Descripción muy larga').default(''),
   amount: z
     .number({ error: 'Falta el monto' })
     .int('El monto no lleva decimales')
@@ -62,17 +64,18 @@ export function validateRecurringInput(input: unknown): RecurringValidation {
 }
 
 export function emptyRecurringDraft(): RecurringDraft {
-  return { name: '', amount: 0, category: null, accountId: DEFAULT_ACCOUNT_ID, dueDay: null };
+  return { name: '', description: '', amount: 0, category: null, accountId: DEFAULT_ACCOUNT_ID, dueDay: null };
 }
 
 export function draftFromRecurring({
   name,
+  description = '',
   amount,
   category,
   accountId,
   dueDay,
 }: Recurring): RecurringDraft {
-  return { name, amount, category, accountId, dueDay };
+  return { name, description, amount, category, accountId, dueDay };
 }
 
 /** How one frequency splits time. Periods are strings that sort in time order. */
@@ -214,5 +217,6 @@ const modelResponseSchema = z.object({
 /** Parses the model's untrusted JSON into a draft. Returns null when the shape is wrong. */
 export function parseRecurringModelResponse(json: unknown): RecurringDraft | null {
   const result = modelResponseSchema.safeParse(json);
-  return result.success ? result.data : null;
+  // The model doesn't fill the description; the person writes it in the form.
+  return result.success ? { ...result.data, description: '' } : null;
 }

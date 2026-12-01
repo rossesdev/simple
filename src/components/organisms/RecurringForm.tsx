@@ -111,6 +111,17 @@ export function RecurringForm({
           />
         </FormField>
 
+        <FormField label="Descripción" error={errors.description}>
+          <Input
+            autoComplete="off"
+            maxLength={200}
+            placeholder="Opcional"
+            hasError={Boolean(errors.description)}
+            value={draft.description}
+            onChange={(event) => update({ description: event.target.value })}
+          />
+        </FormField>
+
         <FormField label="Monto" error={errors.amount}>
           <Input
             inputMode="numeric"

@@ -44,6 +44,7 @@ const movementSchema = z
 const recurringSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
+  description: z.string().optional(),
   amount: z.number().int().positive(),
   category: z.string().refine((c) => Object.hasOwn(EXPENSE_CATEGORY_LABELS, c)),
   accountId: z.enum(ACCOUNT_IDS),
