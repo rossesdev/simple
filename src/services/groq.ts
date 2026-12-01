@@ -104,6 +104,7 @@ export function buildSystemPrompt(now: Date = new Date()): string {
     `Expense categories: ${list(EXPENSE_CATEGORY_LABELS)}.`,
     `Income categories: ${list(INCOME_CATEGORY_LABELS)}.`,
     'Transfers have category null.',
+    'Paying the mortgage ("el crédito", "la cuota del crédito", "la cuota del apartamento", "abono a capital", "abono extra al crédito") is an expense with category debts, never housing. Rent received from the apartment stays income apartment; building fees ("administración") stay housing.',
     ...ACCOUNT_RULES,
     'For income, accountId is the account that receives the money. For transfers, accountId is the source and toAccountId the destination; toAccountId is null for anything else.',
     'date is "today" unless the sentence says yesterday ("ayer"). Never any other date.',

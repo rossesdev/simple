@@ -1,7 +1,7 @@
-import { IconList, IconRepeat, IconWallet } from '@tabler/icons-react';
+import { IconHomeDollar, IconList, IconRepeat, IconWallet } from '@tabler/icons-react';
 import type { ReactElement } from 'react';
 
-export type MainTab = 'movements' | 'recurring' | 'accounts';
+export type MainTab = 'movements' | 'recurring' | 'debt' | 'accounts';
 
 interface BottomNavProps {
   active: MainTab;
@@ -11,6 +11,7 @@ interface BottomNavProps {
 const TABS = [
   { id: 'movements', label: 'Movimientos', Icon: IconList },
   { id: 'recurring', label: 'Fijos', Icon: IconRepeat },
+  { id: 'debt', label: 'Deuda', Icon: IconHomeDollar },
   { id: 'accounts', label: 'Cuentas', Icon: IconWallet },
 ] as const;
 

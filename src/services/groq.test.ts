@@ -147,6 +147,7 @@ describe('groq parser', () => {
     expect(prompt).toContain('Today is 2026-11-23');
     expect(prompt).toContain('un palo');
     expect(prompt).toContain('otros');
+    expect(prompt).toContain('category debts');
   });
 });
 
