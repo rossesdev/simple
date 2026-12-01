@@ -162,7 +162,7 @@ describe('groq recurring parser', () => {
     const fetchFn = vi.fn().mockResolvedValue(chat(JSON.stringify(draft)));
 
     expect(await createGroqService(fetchFn).parseRecurring('netflix 45 mil cada 15', 'k')).toEqual(
-      draft,
+      { ...draft, description: '' },
     );
     const body = JSON.parse((fetchFn.mock.calls[0] as [string, RequestInit])[1].body as string);
     const { name, schema } = body.response_format.json_schema;
