@@ -1,27 +1,31 @@
 import { type FormEvent, type ReactElement, useState } from 'react';
 
 import { formatBalanceText, parseBalanceText } from '../../domain/draft';
-import type { Account } from '../../domain/types';
 import { Button } from '../atoms/Button';
 import { Input } from '../atoms/Input';
 import { FormField } from '../molecules/FormField';
 import { ModalLayout } from '../templates/ModalLayout';
 
 interface AccountBalanceModalProps {
-  account: Account;
+  title: string;
+  /** Field label; also says which balance it is (e.g. the statement date). */
+  label?: string;
+  balance: number;
   onSubmit: (balance: number) => Promise<void>;
   onCancel: () => void;
 }
 
 const FORM_ID = 'account-balance-form';
 
-/** Edits only the balance of one account. */
+/** Edits only one balance: an account's, or the debt's from a statement. */
 export function AccountBalanceModal({
-  account,
+  title,
+  label = 'Saldo',
+  balance: initialBalance,
   onSubmit,
   onCancel,
 }: AccountBalanceModalProps): ReactElement {
-  const [text, setText] = useState(formatBalanceText(String(account.balance)));
+  const [text, setText] = useState(formatBalanceText(String(Math.round(initialBalance))));
   const [error, setError] = useState('');
 
   async function handleSubmit(event: FormEvent): Promise<void> {
@@ -40,7 +44,7 @@ export function AccountBalanceModal({
 
   return (
     <ModalLayout
-      title={account.name}
+      title={title}
       onClose={onCancel}
       actions={
         <>
@@ -52,7 +56,7 @@ export function AccountBalanceModal({
       }
     >
       <form id={FORM_ID} noValidate onSubmit={handleSubmit}>
-        <FormField label="Saldo" error={error}>
+        <FormField label={label} error={error}>
           <Input
             inputMode="numeric"
             autoComplete="off"

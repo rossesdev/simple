@@ -67,3 +67,47 @@ export interface Setting {
   key: string;
   value: string;
 }
+
+/** The mortgage. Its terms come from the bank statement; the projection is never stored. */
+export interface Debt {
+  id?: number;
+  name: string;
+  /** Known balance (statement or last adjustment), COP with cents. */
+  anchorBalance: number;
+  /** 'YYYY-MM-DD' of that balance: the close of a billing period. */
+  anchorDate: string;
+  /** Effective annual rate, 0.113 for 11,30 % E.A. */
+  annualRateEA: number;
+  /** Mandatory installment, COP. */
+  monthlyPayment: number;
+  /** Fixed extra paid every month on top of the installment, COP. */
+  fixedExtra: number;
+  /** Life insurance as a fraction of (balance + interest). */
+  lifeInsuranceRate: number;
+  /** Fire and earthquake insurance, COP per month. */
+  fixedInsurance: number;
+  /** Billing periods close on this day of the month. */
+  cutoffDay: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Extra payment planned for one billing period, on top of the installment and fixed extra. */
+export interface PlannedPayment {
+  debtId: number;
+  /** 'YYYY-MM' billing period. */
+  period: string;
+  /** COP, integer, > 0. */
+  extraAmount: number;
+}
+
+/** Balance read from a bank statement. The latest one becomes the debt's anchor. */
+export interface BalanceAdjustment {
+  id?: number;
+  debtId: number;
+  /** 'YYYY-MM-DD' of the statement. */
+  date: string;
+  balance: number;
+  note?: string;
+  createdAt: number;
+}

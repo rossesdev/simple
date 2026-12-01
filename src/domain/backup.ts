@@ -4,9 +4,12 @@ import { ACCOUNT_IDS } from './accounts';
 import { EXPENSE_CATEGORY_LABELS, isCategoryValidForType } from './categories';
 import {
   type Account,
+  type BalanceAdjustment,
+  type Debt,
   MOVEMENT_TYPES,
   type Movement,
   RECURRENCE_FREQUENCIES,
+  type PlannedPayment,
   type Recurring,
 } from './types';
 
@@ -18,6 +21,10 @@ export interface Snapshot {
   movements: Movement[];
   accounts: Account[];
   recurring: Recurring[];
+  /** Missing in backups from before the debt screen (schema v3): restore keeps the phone's. */
+  debts?: Debt[];
+  plannedPayments?: PlannedPayment[];
+  balanceAdjustments?: BalanceAdjustment[];
 }
 
 const movementSchema = z
@@ -56,27 +63,67 @@ const recurringSchema = z.object({
   updatedAt: z.number().int(),
 });
 
+const debtSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  anchorBalance: z.number().nonnegative(),
+  anchorDate: z.iso.date(),
+  annualRateEA: z.number().nonnegative(),
+  monthlyPayment: z.number().int().nonnegative(),
+  fixedExtra: z.number().int().nonnegative(),
+  lifeInsuranceRate: z.number().nonnegative(),
+  fixedInsurance: z.number().nonnegative(),
+  cutoffDay: z.number().int().min(1).max(31),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+
+const plannedPaymentSchema = z.object({
+  debtId: z.number().int().positive(),
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  extraAmount: z.number().int().positive(),
+});
+
+const balanceAdjustmentSchema = z.object({
+  id: z.number().int().positive(),
+  debtId: z.number().int().positive(),
+  date: z.iso.date(),
+  balance: z.number().nonnegative(),
+  note: z.string().optional(),
+  createdAt: z.number().int(),
+});
+
 const accountSchema = z.object({
   id: z.enum(ACCOUNT_IDS),
   name: z.string(),
   balance: z.number().int(),
 });
 
-const snapshotSchema = z.object({
-  version: z.number().int().positive(),
-  exportedAt: z.iso.datetime(),
-  movements: z.array(movementSchema),
-  // Every account exactly once: the repositories fail on a missing one.
-  accounts: z
-    .array(accountSchema)
-    .refine(
-      (accounts) =>
-        accounts.length === ACCOUNT_IDS.length &&
-        ACCOUNT_IDS.every((id) => accounts.some((a) => a.id === id)),
-    ),
-  // Backups from before recurring purchases (schema v2) have none.
-  recurring: z.array(recurringSchema).default([]),
-});
+const snapshotSchema = z
+  .object({
+    version: z.number().int().positive(),
+    exportedAt: z.iso.datetime(),
+    movements: z.array(movementSchema),
+    // Every account exactly once: the repositories fail on a missing one.
+    accounts: z
+      .array(accountSchema)
+      .refine(
+        (accounts) =>
+          accounts.length === ACCOUNT_IDS.length &&
+          ACCOUNT_IDS.every((id) => accounts.some((a) => a.id === id)),
+      ),
+    // Backups from before recurring purchases (schema v2) have none.
+    recurring: z.array(recurringSchema).default([]),
+    // All three or none: a debt without its plan would restore a different projection.
+    debts: z.array(debtSchema).optional(),
+    plannedPayments: z.array(plannedPaymentSchema).optional(),
+    balanceAdjustments: z.array(balanceAdjustmentSchema).optional(),
+  })
+  .refine(
+    (s) =>
+      (s.debts === undefined) === (s.plannedPayments === undefined) &&
+      (s.debts === undefined) === (s.balanceAdjustments === undefined),
+  );
 
 /** Checks a snapshot downloaded from the cloud before it replaces the phone's data. */
 export function parseSnapshot(data: unknown, maxVersion: number): Snapshot {

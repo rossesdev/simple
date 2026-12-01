@@ -30,12 +30,27 @@ async function contents(): Promise<{
   movements: unknown[];
   accounts: unknown[];
   recurring: unknown[];
+  debts: unknown[];
+  plannedPayments: unknown[];
+  balanceAdjustments: unknown[];
 }> {
   return {
     movements: await db.movements.toArray(),
     accounts: await db.accounts.toArray(),
     recurring: await db.recurring.toArray(),
+    debts: await db.debts.toArray(),
+    plannedPayments: await db.plannedPayments.toArray(),
+    balanceAdjustments: await db.balanceAdjustments.toArray(),
   };
+}
+
+/** Edits every debt table, so a restore has something to undo. */
+async function changeDebt(): Promise<void> {
+  const [debt] = await db.debts.toArray();
+  const debtId = debt?.id ?? 0;
+  await db.debts.update(debtId, { anchorBalance: 1 });
+  await db.plannedPayments.put({ debtId, period: '2027-02', extraAmount: 1 });
+  await db.balanceAdjustments.add({ debtId, date: today(), balance: 1, createdAt: 0 });
 }
 
 async function addNetflixPaid(): Promise<void> {
@@ -105,6 +120,7 @@ describe('backupService', () => {
 
     await addLunch();
     await createAccountRepository(db).setBalance('efectivo', 1);
+    await changeDebt();
     await backup.restore(today());
 
     expect(await contents()).toEqual(before);
@@ -125,6 +141,8 @@ describe('backupService', () => {
     store.rows.set('2026-01-02', { ...good, version: db.verno + 1 });
     await expect(backup.restore('2026-01-02')).rejects.toThrow(/newer/);
     await expect(backup.restore('2026-01-03')).rejects.toThrow();
+    store.rows.set('2026-01-04', { ...good, plannedPayments: undefined });
+    await expect(backup.restore('2026-01-04')).rejects.toThrow();
 
     expect(await contents()).toEqual(before);
   });
@@ -143,6 +161,27 @@ describe('backupService', () => {
 
     expect(await db.recurring.count()).toBe(0);
     expect(await db.movements.count()).toBe(1);
+  });
+
+  it('keeps the phone debt when restoring a backup from before the debt screen', async () => {
+    const store = memoryStore();
+    const backup = createBackupService(store, db);
+    await addLunch();
+    await backup.upload();
+    const old: Partial<Snapshot> = { ...store.rows.get(today())!, version: 3 };
+    delete old.debts;
+    delete old.plannedPayments;
+    delete old.balanceAdjustments;
+    store.rows.set('2026-01-01', old as Snapshot);
+    await changeDebt();
+    const before = await contents();
+
+    await backup.restore('2026-01-01');
+
+    const after = await contents();
+    expect(after.debts).toEqual(before.debts);
+    expect(after.plannedPayments).toEqual(before.plannedPayments);
+    expect(after.balanceAdjustments).toEqual(before.balanceAdjustments);
   });
 
   it('groups a burst of changes into one upload', async () => {

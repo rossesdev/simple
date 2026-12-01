@@ -36,7 +36,8 @@ export function AccountsPage({ nav }: AccountsPageProps): ReactElement {
       {editing && (
         <AccountBalanceModal
           key={editing.id}
-          account={editing}
+          title={editing.name}
+          balance={editing.balance}
           onSubmit={async (balance) => {
             await accountRepository.setBalance(editing.id, balance);
             setEditing(null);
