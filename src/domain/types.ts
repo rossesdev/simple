@@ -16,6 +16,8 @@ export interface Movement {
   accountId: AccountId;
   /** Only for transfers. */
   toAccountId?: AccountId;
+  /** Only for credit card expenses: billed in this many monthly installments (2–36). Missing means 1. */
+  installments?: number;
   description: string;
   /** 'YYYY-MM-DD' local date. Set on create (today or yesterday) and never changed by an edit. */
   date: string;
@@ -61,6 +63,10 @@ export interface Account {
   name: string;
   /** Current balance in COP. */
   balance: number;
+  /** Credit card only: limit in COP. Unset means the card shows like any account. */
+  creditLimit?: number;
+  /** Credit card only: monthly rate (0.0189 for 1,89 % E.M.) to estimate installment interest. */
+  monthlyRate?: number;
 }
 
 export interface Setting {

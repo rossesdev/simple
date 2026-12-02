@@ -40,7 +40,7 @@ describe('AppDatabase debt seed', () => {
     expect(Object.fromEntries(planned.map((p) => [p.period, p.extraAmount]))).toEqual(
       DEFAULT_PLANNED_EXTRAS,
     );
-    expect(await db.accounts.count()).toBe(5);
+    expect(await db.accounts.count()).toBe(6);
   });
 
   it('loads the mortgage when upgrading an existing database, keeping its data', async () => {
@@ -49,7 +49,10 @@ describe('AppDatabase debt seed', () => {
     const db = track(new AppDatabase(name));
     expect(await db.debts.count()).toBe(1);
     expect(await db.plannedPayments.count()).toBe(Object.keys(DEFAULT_PLANNED_EXTRAS).length);
-    expect(await db.accounts.toArray()).toEqual([{ id: 'nequi', name: 'Nequi', balance: 5000 }]);
+    expect(await db.accounts.toArray()).toEqual([
+      { id: 'nequi', name: 'Nequi', balance: 5000 },
+      { id: 'tarjeta_credito', name: 'Tarjeta de crédito', balance: 0 },
+    ]);
   });
 
   it('upserts a planned extra by debt and period', async () => {

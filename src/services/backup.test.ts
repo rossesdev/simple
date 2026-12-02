@@ -136,7 +136,10 @@ describe('backupService', () => {
     await addLunch();
     const before = await contents();
 
-    store.rows.set('2026-01-01', { ...good, accounts: good.accounts.slice(1) });
+    store.rows.set('2026-01-01', {
+      ...good,
+      accounts: [...good.accounts, ...good.accounts.slice(0, 1)],
+    });
     await expect(backup.restore('2026-01-01')).rejects.toThrow();
     store.rows.set('2026-01-02', { ...good, version: db.verno + 1 });
     await expect(backup.restore('2026-01-02')).rejects.toThrow(/newer/);
@@ -145,6 +148,40 @@ describe('backupService', () => {
     await expect(backup.restore('2026-01-04')).rejects.toThrow();
 
     expect(await contents()).toEqual(before);
+  });
+
+  it('restores a backup from before the credit card with its balance at 0', async () => {
+    const store = memoryStore();
+    const backup = createBackupService(store, db);
+    await addLunch();
+    await backup.upload();
+    const good = store.rows.get(today())!;
+    const accounts = good.accounts.filter((a) => a.id !== 'tarjeta_credito');
+    store.rows.set('2026-01-01', { ...good, accounts });
+
+    await backup.restore('2026-01-01');
+
+    expect(await db.accounts.get('tarjeta_credito')).toEqual({
+      id: 'tarjeta_credito',
+      name: 'Tarjeta de crédito',
+      balance: 0,
+    });
+  });
+
+  it('keeps the credit card limit and rate across a backup', async () => {
+    const store = memoryStore();
+    const backup = createBackupService(store, db);
+    await addLunch();
+    await db.accounts.update('tarjeta_credito', { creditLimit: 5_000_000, monthlyRate: 0.0189 });
+    await backup.upload();
+    await db.accounts.update('tarjeta_credito', { creditLimit: undefined, monthlyRate: undefined });
+
+    await backup.restore(today());
+
+    expect(await db.accounts.get('tarjeta_credito')).toMatchObject({
+      creditLimit: 5_000_000,
+      monthlyRate: 0.0189,
+    });
   });
 
   it('restores a backup from before recurring purchases', async () => {

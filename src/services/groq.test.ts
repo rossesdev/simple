@@ -119,6 +119,27 @@ describe('groq parser', () => {
     expect(item.required).toEqual(Object.keys(item.properties));
   });
 
+  it('reads installments of a credit card purchase', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      reply([
+        {
+          type: 'expense',
+          amount: 300000,
+          category: 'shopping',
+          accountId: 'tarjeta_credito',
+          toAccountId: null,
+          installments: 3,
+          description: 'Tenis',
+          date: 'today',
+        },
+      ]),
+    );
+    const [draft] = await createGroqService(fetchFn).parse('tenis a 3 cuotas', 'k', now);
+
+    expect(draft?.installments).toBe(3);
+    expect(buildSystemPrompt(now)).toContain('"a 3 cuotas" = 3');
+  });
+
   it('maps HTTP errors', async () => {
     const parse = (response: Response): Promise<unknown> =>
       createGroqService(vi.fn().mockResolvedValue(response)).parse('x', 'k', now);
@@ -162,9 +183,10 @@ describe('groq recurring parser', () => {
     };
     const fetchFn = vi.fn().mockResolvedValue(chat(JSON.stringify(draft)));
 
-    expect(await createGroqService(fetchFn).parseRecurring('netflix 45 mil cada 15', 'k')).toEqual(
-      { ...draft, description: '' },
-    );
+    expect(await createGroqService(fetchFn).parseRecurring('netflix 45 mil cada 15', 'k')).toEqual({
+      ...draft,
+      description: '',
+    });
     const body = JSON.parse((fetchFn.mock.calls[0] as [string, RequestInit])[1].body as string);
     const { name, schema } = body.response_format.json_schema;
     expect(name).toBe('recurring');

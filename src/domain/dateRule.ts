@@ -37,3 +37,27 @@ function parseIsoDate(date: string): Date {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
+
+/** `date` ('YYYY-MM-DD') moved `days` days, across months and years. */
+export function addDays(date: string, days: number): string {
+  const d = parseIsoDate(date);
+  return toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+}
+
+/** Credit card statement close: the second-to-last day of `month` ('YYYY-MM'). */
+export function cutoffDate(month: string): string {
+  const [year = 0, m = 1] = month.split('-').map(Number);
+  // Day 0 of the next month is this month's last day.
+  return toIsoDate(new Date(year, m, -1));
+}
+
+/** Last day to pay a statement: 10 days after its cutoff. */
+export function dueDate(cutoff: string): string {
+  return addDays(cutoff, 10);
+}
+
+/** Cutoff of the statement a purchase on `date` is billed in: its month's, or the next one's after it. */
+export function cycleOf(date: string): string {
+  const cutoff = cutoffDate(date.slice(0, 7));
+  return date <= cutoff ? cutoff : cutoffDate(addDays(cutoff, 5).slice(0, 7));
+}

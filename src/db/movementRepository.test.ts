@@ -42,8 +42,15 @@ const lunch = {
 };
 
 describe('movementRepository', () => {
-  it('seeds the five accounts at zero', async () => {
-    expect(await balances()).toEqual({ efectivo: 0, nequi: 0, daviplata: 0, ahorros: 0, otros: 0 });
+  it('seeds the six accounts at zero', async () => {
+    expect(await balances()).toEqual({
+      efectivo: 0,
+      nequi: 0,
+      daviplata: 0,
+      ahorros: 0,
+      tarjeta_credito: 0,
+      otros: 0,
+    });
   });
 
   it('creates several movements in one transaction and updates balances', async () => {

@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { ACCOUNT_IDS } from '../domain/accounts';
 import type { Account } from '../domain/types';
 
-/** Accounts in their fixed order (Efectivo, Nequi, DaviPlata, Ahorros, Otros). undefined while loading. */
+/** Accounts in their fixed order (Efectivo, Nequi, DaviPlata, Ahorros, Tarjeta de crédito, Otros). undefined while loading. */
 export function useAccounts(): Account[] | undefined {
   return useLiveQuery(async () => {
     const accounts = await db.accounts.toArray();

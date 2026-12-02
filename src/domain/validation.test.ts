@@ -97,6 +97,55 @@ describe('validateMovementInput', () => {
   });
 });
 
+describe('installments', () => {
+  const cardExpense = { ...validExpense, accountId: 'tarjeta_credito' };
+
+  it('keeps installments on a credit card expense', () => {
+    expect(
+      validateMovementInput({ ...cardExpense, installments: 3 }, { isNew: true, now }),
+    ).toEqual({
+      success: true,
+      data: { ...cardExpense, installments: 3 },
+    });
+  });
+
+  it('stores one installment as none', () => {
+    expect(
+      validateMovementInput({ ...cardExpense, installments: 1 }, { isNew: true, now }),
+    ).toEqual({
+      success: true,
+      data: cardExpense,
+    });
+  });
+
+  it('rejects installments off the credit card or out of range', () => {
+    const debit = validateMovementInput({ ...validExpense, installments: 3 }, { isNew: true, now });
+    expect(debit).toEqual({
+      success: false,
+      errors: { installments: 'Solo los gastos con tarjeta de crédito van a cuotas' },
+    });
+    const tooMany = validateMovementInput(
+      { ...cardExpense, installments: 48 },
+      { isNew: true, now },
+    );
+    expect(tooMany).toEqual({ success: false, errors: { installments: 'Máximo 36 cuotas' } });
+  });
+
+  it('reads installments from the model, dropping 1 and null', () => {
+    const base = { ...cardExpense, toAccountId: null, date: 'today' };
+    const drafts = parseModelResponse(
+      {
+        movements: [
+          { ...base, installments: 3 },
+          { ...base, installments: null },
+        ],
+      },
+      now,
+    );
+    expect(drafts?.map((d) => d.installments)).toEqual([3, undefined]);
+  });
+});
+
 describe('parseModelResponse', () => {
   it('turns the Foundations example into two valid drafts', () => {
     // "Me gasté 120 mil en una suscripción con Nequi y le aboné 20 mil a la deuda del apartamento desde ahorros"

@@ -47,3 +47,11 @@ export function formatMonth(month: string): string {
   const label = monthFormatter.format(new Date(year, monthNumber - 1, 1)).replace(' de ', ' ');
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
+
+const shortDateFormatter = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
+
+/** '2026-12-09' → '9 dic' */
+export function formatShortDate(date: string): string {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  return shortDateFormatter.format(new Date(year, month - 1, day)).replace('.', '');
+}

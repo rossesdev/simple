@@ -6,7 +6,9 @@ import { Amount } from '../atoms/Amount';
 
 interface MovementRowProps {
   /** A saved movement or an unvalidated draft (category may still be wrong). */
-  movement: Pick<Movement, 'type' | 'amount' | 'description'> & { category: string | null };
+  movement: Pick<Movement, 'type' | 'amount' | 'description' | 'installments'> & {
+    category: string | null;
+  };
   accountName: string;
   toAccountName?: string;
   /** Shown in danger in place of the sub line (confirmation modal). */
@@ -24,7 +26,13 @@ export function MovementRow({
   const subLine =
     movement.type === 'transfer'
       ? `${accountName} → ${toAccountName ?? '—'}`
-      : [categoryLabel(movement.type, movement.category), accountName].filter(Boolean).join(' · ');
+      : [
+          categoryLabel(movement.type, movement.category),
+          accountName,
+          movement.installments && movement.installments > 1 && `${movement.installments} cuotas`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
   const hasValidAmount = Number.isInteger(movement.amount) && movement.amount > 0;
 
   return (

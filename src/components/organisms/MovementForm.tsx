@@ -3,10 +3,12 @@ import { type FormEvent, type ReactElement, useState } from 'react';
 import { ACCOUNT_IDS, ACCOUNT_NAMES } from '../../domain/accounts';
 import { categoriesForType, categoryLabel } from '../../domain/categories';
 import { today, yesterday } from '../../domain/dateRule';
-import { changeDraftType, parseAmountText } from '../../domain/draft';
+import { changeDraftType, keepInstallmentsIfAllowed, parseAmountText } from '../../domain/draft';
 import { formatAmount, formatDate } from '../../domain/format';
 import type { MovementType } from '../../domain/types';
 import {
+  allowsInstallments,
+  MAX_INSTALLMENTS,
   type MovementDraft,
   type MovementFieldErrors,
   type MovementInput,
@@ -42,6 +44,10 @@ const TYPE_OPTIONS = (['expense', 'income', 'transfer'] as const).map((type) => 
   label: TYPE_LABELS[type],
 }));
 const ACCOUNT_OPTIONS = ACCOUNT_IDS.map((id) => ({ value: id, label: ACCOUNT_NAMES[id] }));
+const INSTALLMENT_OPTIONS = Array.from({ length: MAX_INSTALLMENTS }, (_, i) => ({
+  value: String(i + 1),
+  label: String(i + 1),
+}));
 
 export function MovementForm({
   mode,
@@ -171,9 +177,23 @@ export function MovementForm({
             options={ACCOUNT_OPTIONS}
             hasError={Boolean(errors.accountId)}
             value={draft.accountId}
-            onChange={(event) => update({ accountId: event.target.value })}
+            onChange={(event) => {
+              setDraft(keepInstallmentsIfAllowed({ ...draft, accountId: event.target.value }));
+              setErrors({ ...errors, accountId: undefined, installments: undefined });
+            }}
           />
         </FormField>
+
+        {allowsInstallments(draft) && (
+          <FormField label="Cuotas" error={errors.installments}>
+            <Select
+              options={INSTALLMENT_OPTIONS}
+              hasError={Boolean(errors.installments)}
+              value={String(draft.installments ?? 1)}
+              onChange={(event) => update({ installments: Number(event.target.value) })}
+            />
+          </FormField>
+        )}
 
         {isTransfer && (
           <FormField label="Hacia" error={errors.toAccountId}>

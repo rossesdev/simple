@@ -79,6 +79,7 @@ export function createMovementRepository(db: AppDatabase = defaultDb): MovementR
         };
         // A transfer edited into an expense or income must lose its old destination.
         if (!valid.toAccountId) delete next.toAccountId;
+        if (!valid.installments) delete next.installments;
         await applyDeltas([...reverseBalanceEffect(previous), ...balanceEffect(next)]);
         await db.movements.put(next);
       });
