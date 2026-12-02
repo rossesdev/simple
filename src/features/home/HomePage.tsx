@@ -11,13 +11,15 @@ import { MovementForm } from '../../components/organisms/MovementForm';
 import { MovementList } from '../../components/organisms/MovementList';
 import { MainLayout } from '../../components/templates/MainLayout';
 import { movementRepository } from '../../db/movementRepository';
+import { isPaymentSoon } from '../../domain/creditCard';
 import { today } from '../../domain/dateRule';
 import { draftFromMovement, emptyDraft } from '../../domain/draft';
 import type { MovementSort } from '../../domain/filters';
-import { formatMonth } from '../../domain/format';
+import { formatBalance, formatMonth, formatShortDate } from '../../domain/format';
 import { groupMovements, monthOf } from '../../domain/grouping';
 import type { Movement } from '../../domain/types';
 import type { MovementDraft } from '../../domain/validation';
+import { useCreditCard } from '../../hooks/useCreditCard';
 import { useMonthlyBalance } from '../../hooks/useMonthlyBalance';
 import { useMovements } from '../../hooks/useMovements';
 import { useRecorder } from '../../hooks/useRecorder';
@@ -65,6 +67,7 @@ export function HomePage({ nav }: HomePageProps): ReactElement {
 
   const balanceMonth = month ?? monthOf(today());
   const totals = useMonthlyBalance(balanceMonth);
+  const credit = useCreditCard();
   const movements = useMovements({
     ...(month ? { from: `${month}-01`, to: `${month}-31` } : {}),
     search,
@@ -110,6 +113,16 @@ export function HomePage({ nav }: HomePageProps): ReactElement {
               <Amount value={totals?.expense ?? 0} type="expense" size="sm" />
             </span>
           </header>
+
+          {credit && isPaymentSoon(credit) && (
+            <p
+              role="status"
+              className="mt-4 rounded-md bg-surface-1 px-4 py-3 text-label text-expense"
+            >
+              Tarjeta: pagar {formatBalance(credit.dueAmount)} antes del{' '}
+              {formatShortDate(credit.dueDate)}
+            </p>
+          )}
 
           <div className="mt-6 flex gap-2 overflow-x-auto">
             <FilterChip

@@ -4,6 +4,7 @@ import {
   changeDraftType,
   emptyDraft,
   formatBalanceText,
+  keepInstallmentsIfAllowed,
   parseAmountText,
   parseBalanceText,
 } from './draft';
@@ -24,6 +25,15 @@ describe('draft', () => {
     const expense = { ...emptyDraft(), category: 'other' };
     expect(changeDraftType(expense, 'income').category).toBe('other');
     expect(changeDraftType({ ...expense, category: 'food' }, 'income').category).toBeNull();
+  });
+
+  it('keeps installments only on a credit card expense', () => {
+    const card = { ...emptyDraft(), accountId: 'tarjeta_credito', installments: 3 };
+    expect(keepInstallmentsIfAllowed(card).installments).toBe(3);
+    expect(keepInstallmentsIfAllowed({ ...card, accountId: 'nequi' })).not.toHaveProperty(
+      'installments',
+    );
+    expect(changeDraftType(card, 'income')).not.toHaveProperty('installments');
   });
 
   it('keeps the destination only for transfers', () => {

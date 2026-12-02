@@ -64,7 +64,14 @@ export function validateRecurringInput(input: unknown): RecurringValidation {
 }
 
 export function emptyRecurringDraft(): RecurringDraft {
-  return { name: '', description: '', amount: 0, category: null, accountId: DEFAULT_ACCOUNT_ID, dueDay: null };
+  return {
+    name: '',
+    description: '',
+    amount: 0,
+    category: null,
+    accountId: DEFAULT_ACCOUNT_ID,
+    dueDay: null,
+  };
 }
 
 export function draftFromRecurring({

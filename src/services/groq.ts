@@ -57,10 +57,20 @@ const RESPONSE_SCHEMA = {
           category: nullableEnum(CATEGORY_IDS),
           accountId: { type: 'string', enum: [...ACCOUNT_IDS] },
           toAccountId: nullableEnum(ACCOUNT_IDS),
+          installments: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
           description: { type: 'string' },
           date: { type: 'string', enum: [...RELATIVE_DAYS] },
         },
-        required: ['type', 'amount', 'category', 'accountId', 'toAccountId', 'description', 'date'],
+        required: [
+          'type',
+          'amount',
+          'category',
+          'accountId',
+          'toAccountId',
+          'installments',
+          'description',
+          'date',
+        ],
         additionalProperties: false,
       },
     },
@@ -90,7 +100,7 @@ function list(labels: Readonly<Record<string, string>>): string {
 
 /** Rules both prompts share: accounts and how Colombians say amounts. */
 const ACCOUNT_RULES = [
-  `Accounts: ${ACCOUNT_IDS.map((id) => `${id} (${ACCOUNT_NAMES[id]})`).join(', ')}. "Ahorros" also means the savings account and its debit card.`,
+  `Accounts: ${ACCOUNT_IDS.map((id) => `${id} (${ACCOUNT_NAMES[id]})`).join(', ')}. "Ahorros" also means the savings account and its debit card. "Tarjeta de crédito" or "con la tarjeta" means tarjeta_credito; a loan or "crédito" alone (mortgage, debt) is not a payment method.`,
   `If no payment method or account is mentioned, use ${DEFAULT_ACCOUNT_ID}.`,
 ];
 const AMOUNT_RULE =
@@ -107,6 +117,7 @@ export function buildSystemPrompt(now: Date = new Date()): string {
     'Paying the mortgage ("el crédito", "la cuota del crédito", "la cuota del apartamento", "abono a capital", "abono extra al crédito") is an expense with category debts, never housing. Rent received from the apartment stays income apartment; building fees ("administración") stay housing.',
     ...ACCOUNT_RULES,
     'For income, accountId is the account that receives the money. For transfers, accountId is the source and toAccountId the destination; toAccountId is null for anything else.',
+    'installments: for a tarjeta_credito expense, the number of monthly installments ("a 3 cuotas" = 3, "a 12 meses" = 12, "diferido a 6" = 6, "a una cuota" = 1); null if not said or for anything else.',
     'date is "today" unless the sentence says yesterday ("ayer"). Never any other date.',
     'One sentence can contain several movements: return one item per movement.',
     AMOUNT_RULE,

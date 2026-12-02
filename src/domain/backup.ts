@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ACCOUNT_IDS } from './accounts';
+import { ACCOUNT_IDS, ACCOUNT_NAMES } from './accounts';
 import { EXPENSE_CATEGORY_LABELS, isCategoryValidForType } from './categories';
 import {
   type Account,
@@ -35,6 +35,7 @@ const movementSchema = z
     category: z.string().nullable(),
     accountId: z.enum(ACCOUNT_IDS),
     toAccountId: z.enum(ACCOUNT_IDS).optional(),
+    installments: z.number().int().min(2).max(36).optional(),
     description: z.string(),
     date: z.iso.date(),
     rawText: z.string().optional(),
@@ -97,6 +98,8 @@ const accountSchema = z.object({
   id: z.enum(ACCOUNT_IDS),
   name: z.string(),
   balance: z.number().int(),
+  creditLimit: z.number().int().positive().optional(),
+  monthlyRate: z.number().nonnegative().optional(),
 });
 
 const snapshotSchema = z
@@ -104,13 +107,15 @@ const snapshotSchema = z
     version: z.number().int().positive(),
     exportedAt: z.iso.datetime(),
     movements: z.array(movementSchema),
-    // Every account exactly once: the repositories fail on a missing one.
+    // Each account at most once; ones added after the backup (tarjeta_credito, v5) start at 0,
+    // since the repositories fail on a missing account.
     accounts: z
       .array(accountSchema)
-      .refine(
-        (accounts) =>
-          accounts.length === ACCOUNT_IDS.length &&
-          ACCOUNT_IDS.every((id) => accounts.some((a) => a.id === id)),
+      .refine((accounts) => new Set(accounts.map((a) => a.id)).size === accounts.length)
+      .transform((accounts) =>
+        ACCOUNT_IDS.map(
+          (id) => accounts.find((a) => a.id === id) ?? { id, name: ACCOUNT_NAMES[id], balance: 0 },
+        ),
       ),
     // Backups from before recurring purchases (schema v2) have none.
     recurring: z.array(recurringSchema).default([]),

@@ -66,6 +66,19 @@ export class AppDatabase extends Dexie {
       .upgrade(async (tx) => {
         if ((await tx.table('debts').count()) === 0) await seedDebt(tx);
       });
+    // Credit card payment method: existing phones get its account row (populate covers new ones).
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        const accounts = tx.table<Account, string>('accounts');
+        if (!(await accounts.get('tarjeta_credito'))) {
+          await accounts.add({
+            id: 'tarjeta_credito',
+            name: ACCOUNT_NAMES.tarjeta_credito,
+            balance: 0,
+          });
+        }
+      });
 
     // Runs once, when the database is first created.
     this.on('populate', async (tx) => {

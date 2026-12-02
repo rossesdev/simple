@@ -8,7 +8,14 @@ import { MOVEMENT_TYPES, type Movement } from './types';
 /** The fields a person (form) or the AI (parsed sentence) provides for one movement. */
 export type MovementInput = Pick<
   Movement,
-  'type' | 'amount' | 'category' | 'accountId' | 'toAccountId' | 'description' | 'date'
+  | 'type'
+  | 'amount'
+  | 'category'
+  | 'accountId'
+  | 'toAccountId'
+  | 'installments'
+  | 'description'
+  | 'date'
 >;
 
 /** Unvalidated movement as it comes from the AI or a form, shown for correction when invalid. */
@@ -18,6 +25,7 @@ export interface MovementDraft {
   category: string | null;
   accountId: string;
   toAccountId?: string;
+  installments?: number;
   description: string;
   date: string;
 }
@@ -33,6 +41,13 @@ export interface DraftWithErrors {
 export type MovementValidation =
   { success: true; data: MovementInput } | { success: false; errors: MovementFieldErrors };
 
+export const MAX_INSTALLMENTS = 36;
+
+/** Only a credit card expense can be split in installments. */
+export function allowsInstallments(movement: Pick<MovementDraft, 'type' | 'accountId'>): boolean {
+  return movement.type === 'expense' && movement.accountId === 'tarjeta_credito';
+}
+
 const movementInputSchema = z
   .object({
     type: z.enum(MOVEMENT_TYPES, { error: 'Elige el tipo' }),
@@ -43,10 +58,27 @@ const movementInputSchema = z
     category: z.string().nullable(),
     accountId: z.enum(ACCOUNT_IDS, { error: 'Elige una cuenta' }),
     toAccountId: z.enum(ACCOUNT_IDS, { error: 'Elige una cuenta' }).optional(),
+    installments: z
+      .number({ error: 'Cuotas inválidas' })
+      .int('Cuotas inválidas')
+      .min(1, 'Mínimo 1 cuota')
+      .max(MAX_INSTALLMENTS, `Máximo ${MAX_INSTALLMENTS} cuotas`)
+      .optional(),
     description: z.string().trim().min(1, 'Falta la descripción').max(120, 'Descripción muy larga'),
     date: z.iso.date('Fecha inválida'),
   })
   .superRefine((movement, ctx) => {
+    if (
+      movement.installments !== undefined &&
+      movement.installments > 1 &&
+      !allowsInstallments(movement)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['installments'],
+        message: 'Solo los gastos con tarjeta de crédito van a cuotas',
+      });
+    }
     if (!isCategoryValidForType(movement.type, movement.category)) {
       const message =
         movement.type === 'transfer'
@@ -100,10 +132,15 @@ export function validateMovementInput(
   }
 
   if (!result.success || Object.keys(errors).length > 0) return { success: false, errors };
-  // The refine above guarantees the category matches the type.
+  const { installments, ...data } = result.data;
+  // The refine above guarantees the category matches the type. One installment is stored as none.
   return {
     success: true,
-    data: { ...result.data, category: result.data.category as Category | null },
+    data: {
+      ...data,
+      category: data.category as Category | null,
+      ...(installments && installments > 1 ? { installments } : {}),
+    },
   };
 }
 
@@ -117,6 +154,7 @@ const modelResponseSchema = z.object({
         category: z.string().nullable(),
         accountId: z.string(),
         toAccountId: z.string().nullable(),
+        installments: z.number().nullish(),
         description: z.string(),
         date: z.enum(RELATIVE_DAYS),
       }),
@@ -129,9 +167,10 @@ const modelResponseSchema = z.object({
 export function parseModelResponse(json: unknown, now: Date = new Date()): MovementDraft[] | null {
   const result = modelResponseSchema.safeParse(json);
   if (!result.success) return null;
-  return result.data.movements.map(({ toAccountId, date, ...movement }) => ({
+  return result.data.movements.map(({ toAccountId, installments, date, ...movement }) => ({
     ...movement,
     ...(toAccountId ? { toAccountId } : {}),
+    ...(installments && installments > 1 ? { installments } : {}),
     date: resolveRelativeDay(date, now),
   }));
 }
