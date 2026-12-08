@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from 'react';
 
+import { Amount } from '../../components/atoms/Amount';
 import { Button } from '../../components/atoms/Button';
 import { RecurringRow } from '../../components/molecules/RecurringRow';
 import { ApiKeyModal } from '../../components/organisms/ApiKeyModal';
@@ -72,6 +73,10 @@ export function RecurringPage({ nav }: RecurringPageProps): ReactElement {
   const errorMessage = recorder.error || notice || voiceError;
   const isParsing = voice.state.step === 'transcribing' || voice.state.step === 'parsing';
   const isEmpty = status && status.pending.length === 0 && status.paid.length === 0;
+  const paidTotal = status?.paid.reduce((sum, { movement }) => sum + movement.amount, 0) ?? 0;
+  // Includes overdue periods from earlier months: everything still owed.
+  const pendingTotal =
+    status?.pending.reduce((sum, { recurring }) => sum + recurring.amount, 0) ?? 0;
 
   async function pay(input: MovementDraft | MovementInput): Promise<void> {
     if (!paying) return;
@@ -124,6 +129,19 @@ export function RecurringPage({ nav }: RecurringPageProps): ReactElement {
               Agregar
             </Button>
           </header>
+
+          {status && !isEmpty && (
+            <div className="mt-4 flex gap-6">
+              <span className="flex flex-col gap-1">
+                <span className="text-caption text-ink-muted uppercase">Pagado</span>
+                <Amount value={paidTotal} type="balance" size="sm" />
+              </span>
+              <span className="flex flex-col gap-1">
+                <span className="text-caption text-ink-muted uppercase">Por pagar</span>
+                <Amount value={pendingTotal} type="balance" size="sm" />
+              </span>
+            </div>
+          )}
 
           {isEmpty && (
             <p className="py-8 text-center text-label text-ink-muted">
