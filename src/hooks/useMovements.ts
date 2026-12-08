@@ -6,11 +6,9 @@ import type { Movement } from '../domain/types';
 
 /** Enabled movements matching the filters; re-renders on every DB change. undefined while loading. */
 export function useMovements(filters: MovementFilters = {}): Movement[] | undefined {
-  const { from, to, search, sort, categories } = filters;
+  const { from, to, search, sort } = filters;
   return useLiveQuery(
-    async () =>
-      filterMovements(await db.movements.toArray(), { from, to, search, sort, categories }),
-    // categories must be a stable reference (React state), or this re-queries every render.
-    [from, to, search, sort, categories],
+    async () => filterMovements(await db.movements.toArray(), { from, to, search, sort }),
+    [from, to, search, sort],
   );
 }

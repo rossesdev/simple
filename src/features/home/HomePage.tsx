@@ -11,11 +11,6 @@ import { MovementForm } from '../../components/organisms/MovementForm';
 import { MovementList } from '../../components/organisms/MovementList';
 import { MainLayout } from '../../components/templates/MainLayout';
 import { movementRepository } from '../../db/movementRepository';
-import {
-  type Category,
-  EXPENSE_CATEGORY_LABELS,
-  INCOME_CATEGORY_LABELS,
-} from '../../domain/categories';
 import { isPaymentSoon } from '../../domain/creditCard';
 import { today } from '../../domain/dateRule';
 import { draftFromMovement, emptyDraft } from '../../domain/draft';
@@ -48,27 +43,12 @@ const SORT_LABELS: Record<MovementSort, string> = {
   amountAsc: 'Monto ↑',
 };
 
-// Expense and income share 'other', so the spread keeps a single "Otros".
-const CATEGORY_LABELS: Readonly<Record<string, string>> = {
-  ...EXPENSE_CATEGORY_LABELS,
-  ...INCOME_CATEGORY_LABELS,
-};
-const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS) as [Category, string][];
-
-function categoryChipLabel(categories: readonly Category[]): string {
-  if (categories.length === 0) return 'Categoría';
-  if (categories.length === 1) return CATEGORY_LABELS[categories[0]!] ?? 'Categoría';
-  return `${categories.length} categorías`;
-}
-
 export function HomePage({ nav }: HomePageProps): ReactElement {
   /** 'YYYY-MM' picked in the date chip; null shows every month. */
   const [month, setMonth] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [sort, setSort] = useState<MovementSort>('newest');
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [form, setForm] = useState<OpenForm | null>(null);
   const monthInputRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState('');
@@ -92,7 +72,6 @@ export function HomePage({ nav }: HomePageProps): ReactElement {
     ...(month ? { from: `${month}-01`, to: `${month}-31` } : {}),
     search,
     sort,
-    categories,
   });
 
   return (
@@ -157,11 +136,6 @@ export function HomePage({ nav }: HomePageProps): ReactElement {
               onClick={() => setIsSearchOpen(!isSearchOpen)}
             />
             <FilterChip
-              label={categoryChipLabel(categories)}
-              isActive={isCategoryOpen || categories.length > 0}
-              onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-            />
-            <FilterChip
               label={SORT_LABELS[sort]}
               isActive={sort !== 'newest'}
               onClick={() => setSort(NEXT_SORT[sort])}
@@ -178,30 +152,6 @@ export function HomePage({ nav }: HomePageProps): ReactElement {
               onChange={(event) => setMonth(event.target.value || null)}
             />
           </div>
-
-          {isCategoryOpen && (
-            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Categorías">
-              <FilterChip
-                label="Todas"
-                isActive={categories.length === 0}
-                onClick={() => setCategories([])}
-              />
-              {CATEGORY_OPTIONS.map(([value, label]) => (
-                <FilterChip
-                  key={value}
-                  label={label}
-                  isActive={categories.includes(value)}
-                  onClick={() =>
-                    setCategories(
-                      categories.includes(value)
-                        ? categories.filter((c) => c !== value)
-                        : [...categories, value],
-                    )
-                  }
-                />
-              ))}
-            </div>
-          )}
 
           {(isSearchOpen || search !== '') && (
             <div className="mt-3">
