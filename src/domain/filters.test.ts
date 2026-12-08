@@ -47,6 +47,14 @@ describe('filterMovements', () => {
     expect(ids(filterMovements(movements, { search: 'SUSCRIP' }))).toEqual([1]);
   });
 
+  it('keeps movements in any of the picked categories', () => {
+    expect(ids(filterMovements(movements, { categories: ['subscriptions'] }))).toEqual([1]);
+    expect(ids(filterMovements(movements, { categories: ['food', 'subscriptions'] }))).toEqual([
+      3, 2, 1,
+    ]);
+    expect(ids(filterMovements(movements, { categories: [] }))).toEqual([3, 2, 1]);
+  });
+
   it('sorts by amount', () => {
     expect(ids(filterMovements(movements, { sort: 'amountAsc' }))).toEqual([3, 2, 1]);
     expect(ids(filterMovements(movements, { sort: 'amountDesc' }))).toEqual([1, 2, 3]);
